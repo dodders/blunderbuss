@@ -25,4 +25,6 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Cross-origin isolation headers ship in the build
-        run: grep -q "Cross-Origin-Embedder-Policy: require-corp" dist/_headers
+        run: |
+          grep -q "Cross-Origin-Embedder-Policy: require-corp" dist/_headers
+          grep -q "Cross-Origin-Opener-Policy: same-origin" dist/_headers
