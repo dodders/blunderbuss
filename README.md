@@ -9,7 +9,7 @@ through a Chess.com-style review. Spec: [docs/PRD.md](docs/PRD.md). Licence: GPL
 | --- | --- |
 | 1: skeleton, tunnel, auth, PGN import, board | Built. The web app has no login or import screens yet, so the board works on pasted PGN only. |
 | 2: engine review | In progress. Scoring, classification, motif tagger and explanation templates are built as pure functions. The Stockfish worker, review API and the 80% reference-set gate are next. |
-| 3: imports, library, settings | In progress. Lichess and Chess.com import are built. The library (filters, paging, tags, notes, collections, delete) is built; share links, move notes and bulk actions are built; settings/sync are next. |
+| 3: imports, library, settings | In progress. Lichess and Chess.com import are built. The library (filters, paging, tags, notes, collections, delete) is built; share links, move notes, bulk actions, settings, linked accounts and sync are built. Phase 3 is done apart from web screens. |
 | 4: coaching | Not started |
 
 ## Run it locally
@@ -62,7 +62,11 @@ CI runs the same, path-filtered per folder (`.github/workflows/`).
 `GET /health`, `POST /auth/login`, `/auth/logout`, `/auth/register` (invite token), `GET /me`,
 `POST /invites` (owner), `POST /imports/pgn` (file, `text` field or JSON), `GET /games` (filters, sort, paging), `GET/PATCH/DELETE /games/{id}`,
 `POST /games/bulk` (delete, tag, untag, review), `PUT /games/{id}/notes/{ply}`, `GET /games/{id}/notes`,
-`POST/DELETE /games/{id}/share` and the public `GET /shared/{token}`. State-changing calls need the `X-CSRF-Token` returned by login/`/me`.
+`POST/DELETE /games/{id}/share` and the public `GET /shared/{token}`,
+`GET/PUT /settings` (preferences), `PUT/DELETE /settings/accounts/{lichess|chesscom}` (linked usernames, optional
+encrypted Lichess token, nightly sync flag) and `POST /sync/{provider}` (incremental sync job).
+Nightly sync: run `python -m app.sync` from cron or a scheduled container; it syncs every account with
+`auto_sync` on. State-changing calls need the `X-CSRF-Token` returned by login/`/me`.
 
 ## Security rules enforced by tests
 

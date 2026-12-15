@@ -20,6 +20,8 @@ from .library import router as library_router
 from .queue import JobQueue, RedisQueue
 from .reviews import router as reviews_router
 from .sharing import router as sharing_router
+from .sync import router as sync_router
+from .user_settings import router as settings_router
 
 
 def create_app(
@@ -64,6 +66,8 @@ def create_app(
     app.include_router(sharing_router, prefix="/api/v1")
     app.include_router(reviews_router, prefix="/api/v1")
     app.include_router(imports_router, prefix="/api/v1")
+    app.include_router(settings_router, prefix="/api/v1")
+    app.include_router(sync_router, prefix="/api/v1")
     app.include_router(health_router)  # unversioned alias for container probes
     return app
 

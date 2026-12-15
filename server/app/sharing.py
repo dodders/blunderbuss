@@ -2,7 +2,6 @@
 
 import io
 import secrets
-import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
@@ -15,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .auth import Authed, Db, require_csrf
 from .library import own_game
 from .models import Game, MoveNote, Review, ReviewMove, ShareLink
-from .queue import Job, JobQueue
-from .reviews import review_payload
+from .queue import JobQueue
+from .reviews import queue_reviews, review_payload
 
 router = APIRouter()
 Csrf = Annotated[None, Depends(require_csrf)]
@@ -180,23 +179,5 @@ async def bulk(body: Bulk, request: Request, authed: Authed, _: Csrf, db: Db) ->
         await db.commit()
     else:
         queue: JobQueue = request.app.state.queue
-        job_ids = []
-        for g in games:
-            review = Review(game_id=g.id, preset=body.preset, status="queued")
-            db.add(review)
-            await db.commit()
-            job = Job(uuid.uuid4().hex, review.id, g.id, user.id, body.preset)
-            await queue.set_state(
-                job.id,
-                {
-                    "status": "queued",
-                    "review_id": review.id,
-                    "user_id": user.id,
-                    "ply": 0,
-                    "total": 0,
-                },
-            )
-            await queue.enqueue(job)
-            job_ids.append(job.id)
-        out["job_ids"] = job_ids
+        out["job_ids"] = await queue_reviews(db, queue, user.id, [g.id for g in games], body.preset)
     return out

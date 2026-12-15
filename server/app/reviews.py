@@ -156,3 +156,22 @@ async def job_events(job_id: str, request: Request, authed: Authed) -> Streaming
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+async def queue_reviews(
+    db: AsyncSession, queue: JobQueue, user_id: int, game_ids: list[int], preset: str
+) -> list[str]:
+    """Create a queued review and job for each game; returns the job ids."""
+    job_ids = []
+    for game_id in game_ids:
+        review = Review(game_id=game_id, preset=preset, status="queued")
+        db.add(review)
+        await db.commit()
+        job = Job(uuid.uuid4().hex, review.id, game_id, user_id, preset)
+        await queue.set_state(
+            job.id,
+            {"status": "queued", "review_id": review.id, "user_id": user_id, "ply": 0, "total": 0},
+        )
+        await queue.enqueue(job)
+        job_ids.append(job.id)
+    return job_ids
