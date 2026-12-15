@@ -2,23 +2,35 @@ from collections.abc import Mapping
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from . import __version__
-from .config import get_settings
+from .auth import LoginLimiter
+from .auth import router as auth_router
+from .config import Settings, get_settings
 from .health import Check, postgres_check, redis_check
 from .health import router as health_router
 
 
-def create_app(checks: Mapping[str, Check] | None = None) -> FastAPI:
-    settings = get_settings()
+def create_app(
+    checks: Mapping[str, Check] | None = None,
+    settings: Settings | None = None,
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+) -> FastAPI:
+    settings = settings or get_settings()
     app = FastAPI(title="Blunderbuss", version=__version__, openapi_url="/api/v1/openapi.json")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
-        allow_headers=["*"],
+        allow_headers=["Content-Type", "X-CSRF-Token"],
     )
+    app.state.settings = settings
+    app.state.session_factory = session_factory or async_sessionmaker(
+        create_async_engine(settings.database_url, pool_pre_ping=True), expire_on_commit=False
+    )
+    app.state.limiter = LoginLimiter(settings.login_max_failures, settings.login_window_s)
     app.state.checks = (
         dict(checks)
         if checks is not None
@@ -28,6 +40,7 @@ def create_app(checks: Mapping[str, Check] | None = None) -> FastAPI:
         }
     )
     app.include_router(health_router, prefix="/api/v1")
+    app.include_router(auth_router, prefix="/api/v1")
     app.include_router(health_router)  # unversioned alias for container probes
     return app
 
