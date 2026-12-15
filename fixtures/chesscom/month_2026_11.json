@@ -1,0 +1,18 @@
+{
+ "games": [
+  {
+   "url": "https://www.chess.com/game/live/999999991",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.11.02\"]\n[Round \"-\"]\n[White \"hana\"]\n[Black \"kim\"]\n[Result \"1/2-1/2\"]\n[WhiteElo \"1600\"]\n[BlackElo \"1580\"]\n[TimeControl \"600\"]\n[ECO \"C20\"]\n[Link \"https://www.chess.com/game/live/999999991\"]\n\n1. d4 d5 2. c4 e6 1/2-1/2\n",
+   "time_class": "rapid",
+   "rated": true,
+   "end_time": 1
+  },
+  {
+   "url": "https://www.chess.com/game/live/999999992",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.11.20\"]\n[Round \"-\"]\n[White \"lee\"]\n[Black \"hana\"]\n[Result \"1-0\"]\n[WhiteElo \"1600\"]\n[BlackElo \"1580\"]\n[TimeControl \"600\"]\n[ECO \"C20\"]\n[Link \"https://www.chess.com/game/live/999999992\"]\n\n1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 1-0\n",
+   "time_class": "blitz",
+   "rated": true,
+   "end_time": 1
+  }
+ ]
+}

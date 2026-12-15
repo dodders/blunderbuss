@@ -9,7 +9,7 @@ through a Chess.com-style review. Spec: [docs/PRD.md](docs/PRD.md). Licence: GPL
 | --- | --- |
 | 1: skeleton, tunnel, auth, PGN import, board | Built. The web app has no login or import screens yet, so the board works on pasted PGN only. |
 | 2: engine review | In progress. Scoring, classification, motif tagger and explanation templates are built as pure functions. The Stockfish worker, review API and the 80% reference-set gate are next. |
-| 3: imports, library, settings | In progress. Lichess import is built (game URL/id or username). Chess.com import, library filters/tags/notes/share links and settings are next. |
+| 3: imports, library, settings | In progress. Lichess and Chess.com import are built. Library filters/tags/notes/share links and settings are next. |
 | 4: coaching | Not started |
 
 ## Run it locally
@@ -44,6 +44,7 @@ OWNER_PASSWORD=... python -m app.cli create-owner you@example.com
 | `POSTGRES_PASSWORD` | Database password (required) |
 | `SECRET_KEY` | Signs CSRF tokens (required; `openssl rand -hex 32`) |
 | `COOKIE_SECURE` | `false` for local http dev, `true` in production |
+| `CONTACT_EMAIL` | Optional. Put in the Chess.com User-Agent, which that API asks clients to do |
 | `CORS_ORIGINS` | JSON list of allowed web origins (default `["http://localhost:5173"]`) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Only for `docker compose --profile tunnel up -d` |
 
