@@ -9,6 +9,7 @@ import json
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 import httpx
 
@@ -162,6 +163,17 @@ class ChessComClient:
                 out.append(g)
                 if len(out) >= count:
                     return out
+        return out
+
+    async def fetch_since(self, username: str, since: datetime) -> list[ChessComGame]:
+        """Every game in the month of `since` and later months (re-reading a month is cheap:
+        unchanged months answer 304). Duplicates are dropped by the importer."""
+        wanted = (since.year, since.month)
+        out: list[ChessComGame] = []
+        for url in await self.fetch_archives(username):
+            year, month = url.rstrip("/").split("/")[-2:]
+            if (int(year), int(month)) >= wanted:
+                out += await self._month(username, year, month)
         return out
 
     async def find_game(
