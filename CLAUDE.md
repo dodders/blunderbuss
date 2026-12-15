@@ -33,6 +33,6 @@ Self-hosted chess game review site. Full spec: @docs/PRD.md (read it before star
 6. Board and move stepping
 Then phase 2 (engine review), phase 3 (imports/library), phase 4 (coaching). Phase 2 gate: 80% classification agreement on the reference set.
 
-Phase 3 tasks: 14 Lichess import (done), 15 Chess.com import (done), 16 library (filters, tags, notes, share links), 17 settings, linked accounts and sync.
+Phase 3 tasks: 14 Lichess import (done), 15 Chess.com import (done), 16 library list/filters/tags/notes/collections/delete (done), 17 share links, move notes, bulk actions, 18 settings, linked accounts and sync.
 
 Phase 2 tasks: 7 scoring, 8 classification, 9 motif tagger, 10 explanation templates (all done); 11 Stockfish wrapper, position cache and review pipeline; 12 review API, Redis queue worker and SSE; 13 reference-set regression test (80% gate): harness done in `app/reference.py`; the gate test skips until 20 hand-labelled games are in `fixtures/reference/`.
