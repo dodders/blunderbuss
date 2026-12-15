@@ -75,3 +75,14 @@ def make_env(settings: Settings) -> Iterator[Callable[[], Env]]:
 @pytest.fixture
 def env(make_env: Callable[[], Env]) -> Env:
     return make_env()
+
+
+@pytest.fixture
+async def session_factory(settings: Settings):  # type: ignore[no-untyped-def]
+    engine = create_async_engine(
+        settings.database_url, poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield async_sessionmaker(engine, expire_on_commit=False)
+    await engine.dispose()

@@ -74,3 +74,13 @@ def test_templates_vary_but_deterministically() -> None:
         facts(best_san="Nc7+", missed=[fork], ply=3)
     )
     assert all("fork" in t.lower() for t in texts)
+
+
+def test_the_most_important_motif_is_reported_first() -> None:
+    pin = Motif("pin", 0, ("h4", "h2", "h1"), None)
+    mate = Motif("mate", 0, ("h4",), 1)
+    text = explain(facts(label="blunder", punish_san="Qh4#", allowed=[pin, mate]))
+    assert "mate in 1" in text and "pins" not in text
+    fork = Motif("fork", 0, ("c7", "a8", "e8"), None)
+    text = explain(facts(best_san="Nc7+", missed=[pin, fork], ply=0))
+    assert "fork" in text.lower() and "pin" not in text.lower()

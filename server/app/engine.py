@@ -1,0 +1,130 @@
+"""Stockfish over UCI (python-chess) plus a position cache. Not pure: needs the binary."""
+
+import shutil
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+import chess
+import chess.engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from .evals import Analyser, Line, PositionEval, eval_from_json, eval_to_json
+from .models import PositionCache
+from .scoring import Score
+
+PRESET_DEPTH = {"quick": 14, "standard": 18, "deep": 22}
+MULTIPV = 3
+
+
+def find_stockfish() -> str | None:
+    return shutil.which("stockfish") or shutil.which("stockfish", path="/usr/games")
+
+
+def _score(pov: chess.engine.PovScore) -> Score:
+    white = pov.white()
+    mate = white.mate()
+    return Score(mate=mate) if mate is not None else Score(cp=white.score())
+
+
+class StockfishEngine:
+    def __init__(self, engine: chess.engine.UciProtocol, version: str) -> None:
+        self._engine = engine
+        self.version = version
+
+    @classmethod
+    async def start(
+        cls, path: str | None = None, threads: int = 1, hash_mb: int = 64
+    ) -> "StockfishEngine":
+        exe = path or find_stockfish()
+        if exe is None:
+            raise FileNotFoundError("stockfish binary not found")
+        _, engine = await chess.engine.popen_uci(exe)
+        await engine.configure({"Threads": threads, "Hash": hash_mb})
+        return cls(engine, str(engine.id.get("name", "stockfish")))
+
+    async def analyse(self, fen: str, depth: int, multipv: int = MULTIPV) -> PositionEval:
+        board = chess.Board(fen)
+        infos: Any = await self._engine.analyse(
+            board, chess.engine.Limit(depth=depth), multipv=multipv
+        )
+        lines = []
+        for info in infos:
+            pv = [m.uci() for m in info.get("pv", [])]
+            if pv and "score" in info:
+                lines.append(Line(pv[0], _score(info["score"]), pv))
+        return PositionEval(lines)
+
+    async def close(self) -> None:
+        await self._engine.quit()
+
+
+class PositionCacheStore(Protocol):
+    async def get(
+        self, fen: str, version: str, depth: int, multipv: int
+    ) -> PositionEval | None: ...
+
+    async def put(
+        self, fen: str, version: str, depth: int, multipv: int, value: PositionEval
+    ) -> None: ...
+
+
+class MemoryCache:
+    def __init__(self) -> None:
+        self.data: dict[tuple[str, str, int, int], PositionEval] = {}
+
+    async def get(self, fen: str, version: str, depth: int, multipv: int) -> PositionEval | None:
+        return self.data.get((fen, version, depth, multipv))
+
+    async def put(
+        self, fen: str, version: str, depth: int, multipv: int, value: PositionEval
+    ) -> None:
+        self.data[(fen, version, depth, multipv)] = value
+
+
+class DbCache:
+    """Postgres-backed cache keyed by FEN + engine version + depth + MultiPV."""
+
+    def __init__(self, factory: async_sessionmaker[AsyncSession]) -> None:
+        self.factory = factory
+
+    async def get(self, fen: str, version: str, depth: int, multipv: int) -> PositionEval | None:
+        async with self.factory() as db:
+            row = await db.get(PositionCache, (fen, version, depth, multipv))
+            return eval_from_json(row.lines_json) if row else None
+
+    async def put(
+        self, fen: str, version: str, depth: int, multipv: int, value: PositionEval
+    ) -> None:
+        async with self.factory() as db:
+            await db.merge(
+                PositionCache(
+                    fen=fen,
+                    engine_version=version,
+                    depth=depth,
+                    multipv=multipv,
+                    lines_json=eval_to_json(value),
+                    created_at=datetime.now(UTC),
+                )
+            )
+            await db.commit()
+
+
+def cached_analyser(
+    engine: StockfishEngine,
+    cache: PositionCacheStore,
+    depth: int,
+    multipv: int = MULTIPV,
+    on_miss: Callable[[], None] | None = None,
+) -> Analyser:
+    async def analyse(fen: str) -> PositionEval:
+        hit = await cache.get(fen, engine.version, depth, multipv)
+        if hit is not None:
+            return hit
+        if on_miss:
+            on_miss()
+        result = await engine.analyse(fen, depth, multipv)
+        await cache.put(fen, engine.version, depth, multipv, result)
+        return result
+
+    return analyse
