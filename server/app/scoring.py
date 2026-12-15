@@ -14,7 +14,7 @@ Color = Literal["w", "b"]
 
 @dataclass(frozen=True)
 class Score:
-    """An engine score from White's point of view: centipawns or mate-in-N (negative: Black mates)."""
+    """Engine score from White's point of view: centipawns, or mate-in-N (negative: Black mates)."""
 
     cp: int | None = None
     mate: int | None = None
