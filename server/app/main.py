@@ -16,6 +16,7 @@ from .health import Check, postgres_check, redis_check
 from .health import router as health_router
 from .imports import default_chesscom_factory, default_lichess_factory
 from .imports import router as imports_router
+from .library import router as library_router
 from .queue import JobQueue, RedisQueue
 from .reviews import router as reviews_router
 
@@ -58,6 +59,7 @@ def create_app(
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(games_router, prefix="/api/v1")
+    app.include_router(library_router, prefix="/api/v1")
     app.include_router(reviews_router, prefix="/api/v1")
     app.include_router(imports_router, prefix="/api/v1")
     app.include_router(health_router)  # unversioned alias for container probes
