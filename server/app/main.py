@@ -14,7 +14,7 @@ from .config import Settings, get_settings
 from .games import router as games_router
 from .health import Check, postgres_check, redis_check
 from .health import router as health_router
-from .imports import default_lichess_factory
+from .imports import default_chesscom_factory, default_lichess_factory
 from .imports import router as imports_router
 from .queue import JobQueue, RedisQueue
 from .reviews import router as reviews_router
@@ -41,6 +41,10 @@ def create_app(
     )
     app.state.queue = queue or RedisQueue(Redis.from_url(settings.redis_url))
     app.state.lichess_factory = default_lichess_factory
+    chesscom_cache: dict[str, tuple[str, str]] = {}  # ETag cache shared by all imports
+    app.state.chesscom_factory = lambda: default_chesscom_factory(
+        settings.contact_email, chesscom_cache
+    )
     app.state.import_locks = defaultdict(asyncio.Lock)
     app.state.limiter = LoginLimiter(settings.login_max_failures, settings.login_window_s)
     app.state.checks = (

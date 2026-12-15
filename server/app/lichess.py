@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 import httpx
 
+from .provider import ProviderError
+
 BASE = "https://lichess.org"
 USER_AGENT = "Blunderbuss/0.1 (self-hosted chess review)"
 MAX_GAMES = 200
@@ -23,7 +25,7 @@ _REF = re.compile(
 _BARE = re.compile(r"^[A-Za-z0-9]{8}$")
 
 
-class LichessError(Exception):
+class LichessError(ProviderError):
     pass
 
 

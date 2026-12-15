@@ -1,0 +1,18 @@
+{
+ "games": [
+  {
+   "url": "https://www.chess.com/game/live/1000000001",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.03\"]\n[Round \"-\"]\n[White \"hana\"]\n[Black \"gus\"]\n[Result \"0-1\"]\n[WhiteElo \"1600\"]\n[BlackElo \"1580\"]\n[TimeControl \"600\"]\n[ECO \"C20\"]\n[Link \"https://www.chess.com/game/live/1000000001\"]\n\n1. e4 {[%clk 0:09:59.9]} e5 {[%clk 0:09:59.8]} 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n",
+   "time_class": "rapid",
+   "rated": true,
+   "end_time": 1
+  },
+  {
+   "url": "https://www.chess.com/game/live/1000000002",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.10\"]\n[Round \"-\"]\n[White \"ivy\"]\n[Black \"hana\"]\n[Result \"0-1\"]\n[WhiteElo \"1600\"]\n[BlackElo \"1580\"]\n[TimeControl \"600\"]\n[ECO \"C20\"]\n[Link \"https://www.chess.com/game/live/1000000002\"]\n\n1. f3 e5 2. g4 Qh4# 0-1\n",
+   "time_class": "blitz",
+   "rated": true,
+   "end_time": 1
+  }
+ ]
+}

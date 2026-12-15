@@ -16,14 +16,22 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .auth import Authed, require_csrf
+from .chesscom import ChessComClient, parse_game_url
 from .importer import ImportConflict, store_games, summary
-from .lichess import LichessClient, LichessError, parse_game_ref
+from .lichess import LichessClient, parse_game_ref
 from .models import User
 from .pgn import ParsedGame, parse_pgn
+from .provider import ProviderError
 from .queue import JobQueue
 
 router = APIRouter()
 _USERNAME = re.compile(r"^[A-Za-z0-9_-]{2,30}$")
+
+
+def default_chesscom_factory(
+    contact: str | None, cache: dict[str, tuple[str, str]]
+) -> ChessComClient:
+    return ChessComClient(httpx.AsyncClient(timeout=30), contact=contact, cache=cache)
 
 
 def default_lichess_factory(token: str | None) -> LichessClient:
@@ -90,7 +98,7 @@ async def _run(
                 "summary": summary(len(stored.new), stored.duplicates, len(errors)),
             },
         )
-    except LichessError as e:
+    except ProviderError as e:
         await queue.set_state(job_id, {**base, "status": "failed", "error": str(e)})
     except ImportConflict:
         await queue.set_state(
@@ -134,5 +142,55 @@ async def import_lichess(
     locks: defaultdict[int, asyncio.Lock] = app.state.import_locks
     background.add_task(
         _run, job_id, user.id, fetch, "lichess", queue, app.state.session_factory, locks[user.id]
+    )
+    return {"job_id": job_id}
+
+
+class ChessComImport(BaseModel):
+    username: str
+    game: str | None = None  # game URL; needs the player's username (the PubAPI has no game lookup)
+    month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    max: int = Field(default=20, ge=1, le=200)
+    time_class: str | None = Field(default=None, pattern=r"^[a-z]{3,20}$")
+    rated: bool | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "ChessComImport":
+        if not _USERNAME.match(self.username):
+            raise ValueError("invalid Chess.com username")
+        if self.game is not None and parse_game_url(self.game) is None:
+            raise ValueError("that is not a Chess.com game URL")
+        return self
+
+
+@router.post("/imports/chesscom", status_code=202)
+async def import_chesscom(
+    body: ChessComImport,
+    request: Request,
+    background: BackgroundTasks,
+    authed: Authed,
+    _: Annotated[None, Depends(require_csrf)],
+) -> dict[str, str]:
+    app = request.app
+    user = authed[0]
+    client: ChessComClient = app.state.chesscom_factory()
+
+    async def fetch() -> list[tuple[str, str]]:
+        if body.game is not None:
+            game_id = parse_game_url(body.game)
+            assert game_id is not None
+            found = await client.find_game(body.username, game_id, body.month)
+            return [(found.id, found.pgn)]
+        recent = await client.fetch_recent(
+            body.username, body.max, time_class=body.time_class, rated=body.rated
+        )
+        return [(g.id, g.pgn) for g in recent]
+
+    job_id = uuid.uuid4().hex
+    queue: JobQueue = app.state.queue
+    await queue.set_state(job_id, {"user_id": user.id, "status": "queued"})
+    locks: defaultdict[int, asyncio.Lock] = app.state.import_locks
+    background.add_task(
+        _run, job_id, user.id, fetch, "chesscom", queue, app.state.session_factory, locks[user.id]
     )
     return {"job_id": job_id}
