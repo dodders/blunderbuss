@@ -1,2 +1,67 @@
-# blunderbuss
-chess analysis
+# Blunderbuss
+
+Self-hosted chess game review: import games, run Stockfish on your own server, and step
+through a Chess.com-style review. Spec: [docs/PRD.md](docs/PRD.md). Licence: GPL-3.0.
+
+## Status
+
+| Phase | State |
+| --- | --- |
+| 1: skeleton, tunnel, auth, PGN import, board | Built. The web app has no login or import screens yet, so the board works on pasted PGN only. |
+| 2: engine review | In progress. Scoring, classification, motif tagger and explanation templates are built as pure functions. The Stockfish worker, review API and the 80% reference-set gate are next. |
+| 3, 4: Lichess / Chess.com import, library, coaching | Not started |
+
+## Run it locally
+
+Needs Docker and Node.
+
+```
+scripts/dev.sh
+```
+
+Copies `deploy/.env.example` to `deploy/.env` on first run, starts the API, Postgres and Redis in
+Docker Compose (migrations run on start), and the web app with Vite on http://localhost:5173.
+API: http://localhost:8000/health.
+
+First user: invites are owner-only, so create the owner from the server container or a venv:
+
+```
+OWNER_PASSWORD=... python -m app.cli create-owner you@example.com
+```
+
+## Layout
+
+- `web/`: Vite + React + TypeScript SPA (Cloudflare Pages). Board: chessground + chess.js.
+- `server/`: FastAPI, SQLAlchemy + Alembic, python-chess (PyPI name `chess`).
+- `deploy/`: `docker-compose.yml`, Cloudflare Tunnel notes in `deploy/cloudflared/README.md`.
+- `fixtures/`: shared PGNs (`fixtures/pgn`), test positions, the 20-game reference set.
+
+## Configuration (`deploy/.env`, never committed)
+
+| Variable | Purpose |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Database password (required) |
+| `SECRET_KEY` | Signs CSRF tokens (required; `openssl rand -hex 32`) |
+| `COOKIE_SECURE` | `false` for local http dev, `true` in production |
+| `CORS_ORIGINS` | JSON list of allowed web origins (default `["http://localhost:5173"]`) |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Only for `docker compose --profile tunnel up -d` |
+
+## Checks
+
+```
+cd server && ruff check . && ruff format --check . && mypy app && pytest -q
+cd web && npm run lint && npm run typecheck && npm test && npm run build
+```
+
+CI runs the same, path-filtered per folder (`.github/workflows/`).
+
+## API so far (`/api/v1`)
+
+`GET /health`, `POST /auth/login`, `/auth/logout`, `/auth/register` (invite token), `GET /me`,
+`POST /invites` (owner), `POST /imports/pgn` (file, `text` field or JSON), `GET /games`,
+`GET /games/{id}`. State-changing calls need the `X-CSRF-Token` returned by login/`/me`.
+
+## Security rules enforced by tests
+
+No service may publish a port off loopback (`server/tests/test_compose_no_inbound.py`); all
+internet traffic arrives through the Cloudflare Tunnel.
