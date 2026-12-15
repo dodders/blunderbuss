@@ -9,7 +9,8 @@ through a Chess.com-style review. Spec: [docs/PRD.md](docs/PRD.md). Licence: GPL
 | --- | --- |
 | 1: skeleton, tunnel, auth, PGN import, board | Built. The web app has no login or import screens yet, so the board works on pasted PGN only. |
 | 2: engine review | In progress. Scoring, classification, motif tagger and explanation templates are built as pure functions. The Stockfish worker, review API and the 80% reference-set gate are next. |
-| 3, 4: Lichess / Chess.com import, library, coaching | Not started |
+| 3: imports, library, settings | In progress. Lichess import is built (game URL/id or username). Chess.com import, library filters/tags/notes/share links and settings are next. |
+| 4: coaching | Not started |
 
 ## Run it locally
 

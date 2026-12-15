@@ -20,6 +20,7 @@ Self-hosted chess game review site. Full spec: @docs/PRD.md (read it before star
 - Auth: session cookie + HMAC CSRF token (`X-CSRF-Token`); use the `Authed` and `require_csrf` dependencies in `app/auth.py` on new routes.
 - The PyPI package for python-chess is `chess`. Starlette's `UploadFile` (not FastAPI's) is what `request.form()` returns.
 - Scoring modules (`scoring.py`, `classification.py`, `motifs.py`, `explain.py`, `pgn.py`) are pure; keep them free of engine, DB and network imports.
+- Imports (`app/imports.py`) run in the API process, never the worker (the worker has no internet). Provider adapters take an injected `httpx.AsyncClient`; tests replay hand-written responses from `fixtures/<provider>/` through `httpx.MockTransport` (no live calls; the recordings follow the provider docs and should be refreshed from the real API when possible). All sources save through `app/importer.py:store_games`.
 - Stacked PRs are squash-merged, so after a base merges, merge `origin/main` into the next branch and retarget it to `main`.
 - The PRD's two diagrams (architecture, roadmap) were not exported; the architecture is described in the "System architecture" section.
 
@@ -31,5 +32,7 @@ Self-hosted chess game review site. Full spec: @docs/PRD.md (read it before star
 5. PGN paste/upload + de-duplication
 6. Board and move stepping
 Then phase 2 (engine review), phase 3 (imports/library), phase 4 (coaching). Phase 2 gate: 80% classification agreement on the reference set.
+
+Phase 3 tasks: 14 Lichess import (done), 15 Chess.com import, 16 library (filters, tags, notes, share links), 17 settings, linked accounts and sync.
 
 Phase 2 tasks: 7 scoring, 8 classification, 9 motif tagger, 10 explanation templates (all done); 11 Stockfish wrapper, position cache and review pipeline; 12 review API, Redis queue worker and SSE; 13 reference-set regression test (80% gate): harness done in `app/reference.py`; the gate test skips until 20 hand-labelled games are in `fixtures/reference/`.

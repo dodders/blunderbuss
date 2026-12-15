@@ -5,13 +5,13 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import UploadFile
 
 from .auth import Authed, Db, require_csrf
+from .importer import ImportConflict, store_games, summary
 from .models import Game, User
-from .pgn import MAX_BYTES, ParsedGame, PgnLimitError, parse_pgn
+from .pgn import MAX_BYTES, PgnLimitError, parse_pgn
 
 router = APIRouter()
 
@@ -38,26 +38,6 @@ class GameDetail(GameSummary):
 
 class GameList(BaseModel):
     items: list[GameSummary]
-
-
-def _new_game(user: User, g: ParsedGame) -> Game:
-    return Game(
-        user_id=user.id,
-        source="pgn",
-        pgn=g.pgn,
-        white=g.white[:128],
-        black=g.black[:128],
-        white_elo=g.white_elo,
-        black_elo=g.black_elo,
-        result=g.result[:16],
-        time_control=g.time_control[:32] if g.time_control else None,
-        eco=g.eco[:8] if g.eco else None,
-        opening=g.opening[:128] if g.opening else None,
-        played_at=g.played_at,
-        dedupe_hash=g.dedupe_hash,
-        tags=[],
-        note="",
-    )
 
 
 async def _read_input(request: Request) -> str:
@@ -93,42 +73,16 @@ async def import_pgn(
         detail = "No PGN games found" if not errors else "No games could be imported"
         raise HTTPException(400, {"message": detail, "errors": errors})
 
-    user = authed[0]
-    hashes = [g.dedupe_hash for g in parsed.games]
-    existing = set(
-        (
-            await db.execute(
-                select(Game.dedupe_hash).where(
-                    Game.user_id == user.id, Game.dedupe_hash.in_(hashes)
-                )
-            )
-        ).scalars()
-    )
-    seen = set(existing)
-    new: list[Game] = []
-    for g in parsed.games:
-        if g.dedupe_hash in seen:
-            continue
-        seen.add(g.dedupe_hash)
-        new.append(_new_game(user, g))
-    duplicates = len(parsed.games) - len(new)
-    db.add_all(new)
     try:
-        await db.commit()
-    except IntegrityError:  # a concurrent import of the same game won the race
-        await db.rollback()
+        stored = await store_games(db, authed[0], parsed.games, "pgn")
+    except ImportConflict:
         raise HTTPException(409, "Import conflicted with another import; try again") from None
-
-    parts = [f"{len(new)} imported"]
-    if duplicates:
-        parts.append(f"{duplicates} already in your library")
-    if errors:
-        parts.append(f"{len(errors)} failed")
+    new, duplicates = stored.new, stored.duplicates
     return {
         "imported": [g.id for g in new],
         "duplicates": duplicates,
         "errors": errors,
-        "summary": ", ".join(parts),
+        "summary": summary(len(new), duplicates, len(errors)),
     }
 
 
