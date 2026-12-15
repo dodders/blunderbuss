@@ -1,0 +1,7 @@
+[Event "Casual"]
+[Date "2026.12.01"]
+[White "Carol"]
+[Black "Dave"]
+[Result "*"]
+
+1. e4 { [%clk 0:10:00] } e5 { [%clk 0:10:00] } 2. Nf3 ( 2. Bc4 Nf6 ) 2... Nc6 { Develops. } 3. Bb5 *

@@ -1,0 +1,9 @@
+[Event "Endgame practice"]
+[Date "2026.12.02"]
+[White "Erin"]
+[Black "Frank"]
+[Result "1-0"]
+[SetUp "1"]
+[FEN "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"]
+
+1. e4 Kd6 2. Kd2 Ke5 3. Kd3 1-0

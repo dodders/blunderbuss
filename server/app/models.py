@@ -1,6 +1,6 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -36,3 +36,27 @@ class Session(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     user_agent: Mapped[str] = mapped_column(String(512), default="")
+
+
+class Game(Base):
+    __tablename__ = "games"
+    __table_args__ = (UniqueConstraint("user_id", "dedupe_hash"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    source: Mapped[str] = mapped_column(String(16))  # pgn | lichess | chesscom
+    source_game_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    pgn: Mapped[str] = mapped_column(Text)
+    white: Mapped[str] = mapped_column(String(128))
+    black: Mapped[str] = mapped_column(String(128))
+    white_elo: Mapped[int | None] = mapped_column(Integer, default=None)
+    black_elo: Mapped[int | None] = mapped_column(Integer, default=None)
+    result: Mapped[str] = mapped_column(String(16))
+    time_control: Mapped[str | None] = mapped_column(String(32), default=None)
+    eco: Mapped[str | None] = mapped_column(String(8), default=None)
+    opening: Mapped[str | None] = mapped_column(String(128), default=None)
+    played_at: Mapped[date | None] = mapped_column(Date, default=None)
+    dedupe_hash: Mapped[str] = mapped_column(String(64))
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
