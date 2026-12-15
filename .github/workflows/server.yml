@@ -29,5 +29,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: POSTGRES_PASSWORD=ci docker compose -f deploy/docker-compose.yml config -q
-      - run: POSTGRES_PASSWORD=ci docker compose -f deploy/docker-compose.yml build api
+      - run: POSTGRES_PASSWORD=ci SECRET_KEY=ci docker compose -f deploy/docker-compose.yml config -q
+      - run: POSTGRES_PASSWORD=ci SECRET_KEY=ci docker compose -f deploy/docker-compose.yml build api

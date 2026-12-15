@@ -7,6 +7,14 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://blunderbuss:blunderbuss@localhost:5432/blunderbuss"
     redis_url: str = "redis://localhost:6379/0"
     cors_origins: list[str] = ["http://localhost:5173"]
+    # Signs CSRF tokens. Set a long random value in .env for any real deployment.
+    secret_key: str = "dev-only-change-me"
+    # Secure cookies are not sent over plain http; turn off only for local http dev.
+    cookie_secure: bool = True
+    session_days: int = 30
+    invite_days: int = 7
+    login_max_failures: int = 5
+    login_window_s: int = 900
 
 
 def get_settings() -> Settings:
