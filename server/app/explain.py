@@ -39,6 +39,13 @@ class ExplainFacts:
     piece_lost: str | None = None  # e.g. "knight": material lost on the line, if computed
 
 
+_PRIORITY = {"mate": 0, "fork": 1, "skewer": 2, "pin": 3, "hanging_piece": 4}
+
+
+def _ranked(motifs: list[Motif]) -> list[Motif]:
+    return sorted(motifs, key=lambda m: _PRIORITY.get(m.kind, 99))
+
+
 def _pick(options: list[str], ply: int) -> str:
     return options[ply % len(options)]
 
@@ -91,12 +98,12 @@ def explain(f: ExplainFacts) -> str:
         return parts[0]
     if f.piece_lost:
         parts.append(f"It loses a {f.piece_lost}.")
-    for m in f.allowed:
+    for m in _ranked(f.allowed):
         s = _allowed(m, f.punish_san, f.ply)
         if s:
             parts.append(s)
             break
-    for m in f.missed:
+    for m in _ranked(f.missed):
         s = _missed(m, f.ply)
         if s:
             parts.append(s)

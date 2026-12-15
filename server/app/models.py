@@ -1,6 +1,16 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -59,4 +69,49 @@ class Game(Base):
     dedupe_hash: Mapped[str] = mapped_column(String(64))
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Review(Base):
+    __tablename__ = "reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), index=True)
+    engine_version: Mapped[str] = mapped_column(String(64), default="")
+    preset: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued|running|done|failed
+    accuracy_white: Mapped[float | None] = mapped_column(Float, default=None)
+    accuracy_black: Mapped[float | None] = mapped_column(Float, default=None)
+    thresholds_json: Mapped[dict[str, float]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ReviewMove(Base):
+    __tablename__ = "review_moves"
+
+    review_id: Mapped[int] = mapped_column(ForeignKey("reviews.id"), primary_key=True)
+    ply: Mapped[int] = mapped_column(Integer, primary_key=True)  # 1-based
+    san: Mapped[str] = mapped_column(String(16))
+    uci: Mapped[str] = mapped_column(String(8))
+    fen_before: Mapped[str] = mapped_column(String(100))
+    eval_before: Mapped[dict[str, int]] = mapped_column(JSON)  # {"cp": n} or {"mate": n}, White POV
+    eval_after: Mapped[dict[str, int]] = mapped_column(JSON)
+    best_uci: Mapped[str | None] = mapped_column(String(8), default=None)
+    best_pv: Mapped[list[str]] = mapped_column(JSON, default=list)
+    threat_pv: Mapped[list[str]] = mapped_column(JSON, default=list)
+    win_loss: Mapped[float] = mapped_column(Float, default=0.0)
+    classification: Mapped[str] = mapped_column(String(16))
+    motifs: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
+    explanation: Mapped[str] = mapped_column(Text, default="")
+    facts: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+
+
+class PositionCache(Base):
+    __tablename__ = "position_cache"
+
+    fen: Mapped[str] = mapped_column(String(100), primary_key=True)
+    engine_version: Mapped[str] = mapped_column(String(64), primary_key=True)
+    depth: Mapped[int] = mapped_column(Integer, primary_key=True)
+    multipv: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lines_json: Mapped[list[dict[str, object]]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
