@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import Authed, Db, require_csrf
 from .models import Game, Review, ReviewMove
@@ -60,12 +61,7 @@ async def start_review(
     return {"review_id": review.id, "job_id": job.id}
 
 
-@router.get("/reviews/{review_id}")
-async def get_review(review_id: int, authed: Authed, db: Db) -> dict[str, Any]:
-    review = await db.get(Review, review_id)
-    game = await db.get(Game, review.game_id) if review else None
-    if review is None or game is None or game.user_id != authed[0].id:
-        raise HTTPException(404, "Review not found")
+async def review_payload(db: AsyncSession, review: Review) -> dict[str, Any]:
     rows = (
         (
             await db.execute(
@@ -104,6 +100,15 @@ async def get_review(review_id: int, authed: Authed, db: Db) -> dict[str, Any]:
         "moves": moves,
         "key_moments": [m["ply"] for m in moves if m["classification"] in KEY_LABELS],
     }
+
+
+@router.get("/reviews/{review_id}")
+async def get_review(review_id: int, authed: Authed, db: Db) -> dict[str, Any]:
+    review = await db.get(Review, review_id)
+    game = await db.get(Game, review.game_id) if review else None
+    if review is None or game is None or game.user_id != authed[0].id:
+        raise HTTPException(404, "Review not found")
+    return await review_payload(db, review)
 
 
 def _sse(data: dict[str, Any]) -> str:

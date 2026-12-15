@@ -9,7 +9,7 @@ from sqlalchemy import Select, Text, cast, delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import Authed, Db, require_csrf
-from .models import Game, Review, ReviewMove, User
+from .models import Game, MoveNote, Review, ReviewMove, ShareLink, User
 
 router = APIRouter()
 MAX_TAGS = 20
@@ -258,7 +258,9 @@ async def delete_game(
 ) -> None:
     game = await own_game(db, authed[0], game_id)
     review_ids = select(Review.id).where(Review.game_id == game.id)
+    await db.execute(delete(ShareLink).where(ShareLink.review_id.in_(review_ids)))
     await db.execute(delete(ReviewMove).where(ReviewMove.review_id.in_(review_ids)))
+    await db.execute(delete(MoveNote).where(MoveNote.game_id == game.id))
     await db.execute(delete(Review).where(Review.game_id == game.id))
     await db.delete(game)
     await db.commit()
