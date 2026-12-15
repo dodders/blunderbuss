@@ -12,6 +12,21 @@ services:
       redis: { condition: service_healthy }
     restart: unless-stopped
 
+  # Outbound-only tunnel to Cloudflare: the only way in from the internet.
+  # Opt in with `docker compose --profile tunnel up -d` (needs CLOUDFLARE_TUNNEL_TOKEN in .env;
+  # not marked required because Compose interpolates even inactive profiles).
+  # The public hostname api.chess.dodders.org -> http://api:8000 is set in the Cloudflare
+  # dashboard; see deploy/cloudflared/README.md. No ports are published.
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - api
+    restart: unless-stopped
+
   postgres:
     image: postgres:17
     environment:
