@@ -2,6 +2,7 @@ from collections.abc import Mapping
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from . import __version__
@@ -11,12 +12,15 @@ from .config import Settings, get_settings
 from .games import router as games_router
 from .health import Check, postgres_check, redis_check
 from .health import router as health_router
+from .queue import JobQueue, RedisQueue
+from .reviews import router as reviews_router
 
 
 def create_app(
     checks: Mapping[str, Check] | None = None,
     settings: Settings | None = None,
     session_factory: async_sessionmaker[AsyncSession] | None = None,
+    queue: JobQueue | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="Blunderbuss", version=__version__, openapi_url="/api/v1/openapi.json")
@@ -31,6 +35,7 @@ def create_app(
     app.state.session_factory = session_factory or async_sessionmaker(
         create_async_engine(settings.database_url, pool_pre_ping=True), expire_on_commit=False
     )
+    app.state.queue = queue or RedisQueue(Redis.from_url(settings.redis_url))
     app.state.limiter = LoginLimiter(settings.login_max_failures, settings.login_window_s)
     app.state.checks = (
         dict(checks)
@@ -43,6 +48,7 @@ def create_app(
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(games_router, prefix="/api/v1")
+    app.include_router(reviews_router, prefix="/api/v1")
     app.include_router(health_router)  # unversioned alias for container probes
     return app
 

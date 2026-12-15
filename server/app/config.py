@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     invite_days: int = 7
     login_max_failures: int = 5
     login_window_s: int = 900
+    sse_heartbeat_s: float = 20.0
+    engine_threads: int = 1
+    engine_hash_mb: int = 256
 
 
 def get_settings() -> Settings:
