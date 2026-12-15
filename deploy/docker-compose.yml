@@ -10,6 +10,27 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
     ports:
       - "127.0.0.1:8000:8000"
+    networks: [default, backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Runs Stockfish review jobs. Only on the internal network: no internet, no ports.
+  worker:
+    build: ../server
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://blunderbuss:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/blunderbuss
+      REDIS_URL: redis://redis:6379/0
+      ENGINE_THREADS: ${ENGINE_THREADS:-2}
+      ENGINE_HASH_MB: ${ENGINE_HASH_MB:-256}
+    networks: [backend]
+    deploy:
+      resources:
+        limits:
+          cpus: "${WORKER_CPUS:-2}"
+          memory: ${WORKER_MEMORY:-1g}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -36,6 +57,7 @@ services:
       POSTGRES_USER: blunderbuss
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
       POSTGRES_DB: blunderbuss
+    networks: [backend]
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -47,6 +69,7 @@ services:
   redis:
     image: redis:7
     command: ["redis-server", "--appendonly", "yes"]
+    networks: [backend]
     volumes:
       - redisdata:/data
     healthcheck:
@@ -54,6 +77,10 @@ services:
       interval: 5s
       retries: 10
     restart: unless-stopped
+
+networks:
+  backend:
+    internal: true # no route to the internet
 
 volumes:
   pgdata:

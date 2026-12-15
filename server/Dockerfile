@@ -1,5 +1,8 @@
 FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+RUN apt-get update && apt-get install -y --no-install-recommends stockfish \
+    && rm -rf /var/lib/apt/lists/*
+ENV PATH="/usr/games:${PATH}"
 WORKDIR /srv
 COPY pyproject.toml ./
 COPY app ./app
