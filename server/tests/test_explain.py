@@ -1,0 +1,76 @@
+from app.explain import ExplainFacts, explain
+from app.motifs import Motif
+
+
+def facts(**kw: object) -> ExplainFacts:
+    base: dict[str, object] = dict(san="Bc4", label="mistake", ply=7)
+    base.update(kw)
+    return ExplainFacts(**base)  # type: ignore[arg-type]
+
+
+def test_headline_per_label() -> None:
+    assert explain(facts(label="blunder", san="Nxe5")).startswith("Nxe5 is a blunder.")
+    assert explain(facts(label="best")) == "Bc4 is the best move."
+    assert explain(facts(label="forced")) == "Bc4 is forced: it is the only legal move."
+    assert explain(facts(label="book")) == "Bc4 is a book move."
+    assert explain(facts(label="miss")).startswith("Bc4 is a miss.")
+    assert explain(facts(label="inaccuracy")).startswith("Bc4 is an inaccuracy.")
+
+
+def test_nothing_is_claimed_without_facts() -> None:
+    assert explain(facts(label="mistake")) == "Bc4 is a mistake."
+
+
+def test_allowed_pin_and_better_move_with_edge() -> None:
+    text = explain(
+        facts(
+            punish_san="Qa4",
+            allowed=[Motif("pin", 0, ("a4", "f6", "d1"), None)],
+            best_san="Nd5",
+            best_edge=1.2,
+        )
+    )
+    assert text == (
+        "Bc4 is a mistake. It allows Qa4, which pins the piece on f6. "
+        "Best was Nd5, keeping a 1.2-pawn edge."
+    )
+
+
+def test_missed_tactics() -> None:
+    fork = Motif("fork", 0, ("c7", "a8", "e8"), None)
+    assert "Missed fork" in explain(facts(best_san="Nc7+", missed=[fork], ply=0))
+    assert "Missed mate in 3" in explain(
+        facts(best_san="Qh7+", missed=[Motif("mate", 4, ("h7",), 3)], ply=0)
+    )
+    hang = Motif("hanging_piece", 0, ("d5",), None)
+    assert "undefended piece on d5" in explain(facts(best_san="Qxd5", missed=[hang]))
+
+
+def test_allowed_mate() -> None:
+    text = explain(
+        facts(label="blunder", punish_san="Qxf7#", allowed=[Motif("mate", 0, ("f7",), 1)])
+    )
+    assert "It allows Qxf7#, which is mate in 1." in text
+
+
+def test_edge_phrases() -> None:
+    assert "equalising" in explain(facts(best_san="Nd5", best_edge=0.1))
+    assert "keeping a 2.0-pawn edge" in explain(facts(best_san="Nd5", best_edge=2.04))
+    assert "limiting the damage to a 1.5-pawn deficit" in explain(
+        facts(best_san="Nd5", best_edge=-1.5)
+    )
+    assert "mate in 2" in explain(facts(best_san="Qh5", best_mate=2))
+
+
+def test_material_facts() -> None:
+    assert "loses a knight" in explain(facts(piece_lost="knight"))
+
+
+def test_templates_vary_but_deterministically() -> None:
+    fork = Motif("fork", 0, ("c7", "a8", "e8"), None)
+    texts = {explain(facts(best_san="Nc7+", missed=[fork], ply=p)) for p in range(6)}
+    assert len(texts) > 1
+    assert explain(facts(best_san="Nc7+", missed=[fork], ply=3)) == explain(
+        facts(best_san="Nc7+", missed=[fork], ply=3)
+    )
+    assert all("fork" in t.lower() for t in texts)
