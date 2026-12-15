@@ -1,3 +1,5 @@
+import asyncio
+from collections import defaultdict
 from collections.abc import Mapping
 
 from fastapi import FastAPI
@@ -12,6 +14,8 @@ from .config import Settings, get_settings
 from .games import router as games_router
 from .health import Check, postgres_check, redis_check
 from .health import router as health_router
+from .imports import default_lichess_factory
+from .imports import router as imports_router
 from .queue import JobQueue, RedisQueue
 from .reviews import router as reviews_router
 
@@ -36,6 +40,8 @@ def create_app(
         create_async_engine(settings.database_url, pool_pre_ping=True), expire_on_commit=False
     )
     app.state.queue = queue or RedisQueue(Redis.from_url(settings.redis_url))
+    app.state.lichess_factory = default_lichess_factory
+    app.state.import_locks = defaultdict(asyncio.Lock)
     app.state.limiter = LoginLimiter(settings.login_max_failures, settings.login_window_s)
     app.state.checks = (
         dict(checks)
@@ -49,6 +55,7 @@ def create_app(
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(games_router, prefix="/api/v1")
     app.include_router(reviews_router, prefix="/api/v1")
+    app.include_router(imports_router, prefix="/api/v1")
     app.include_router(health_router)  # unversioned alias for container probes
     return app
 

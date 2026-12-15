@@ -1,0 +1,17 @@
+[Event "Rated Blitz game"]
+[Site "https://lichess.org/aaaaaaaa"]
+[Date "2026.12.03"]
+[White "gus"]
+[Black "hana"]
+[Result "1-0"]
+[UTCDate "2026.12.03"]
+[UTCTime "18:02:11"]
+[WhiteElo "1710"]
+[BlackElo "1688"]
+[TimeControl "180+0"]
+[ECO "C20"]
+[Opening "King's Pawn Game"]
+[Termination "Normal"]
+
+1. e4 { [%clk 0:03:00] } e5 { [%clk 0:03:00] } 2. Qh5 { [%clk 0:02:58] } Nc6 { [%clk 0:02:57] } 3. Bc4 { [%clk 0:02:55] } Nf6 { [%clk 0:02:50] } 4. Qxf7# { [%clk 0:02:54] } 1-0
+
