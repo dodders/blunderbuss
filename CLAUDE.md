@@ -15,9 +15,15 @@ Self-hosted chess game review site. Full spec: @docs/PRD.md (read it before star
 - Replay recorded Lichess/Chess.com responses in CI; never call live APIs in tests.
 - Work one build-plan task at a time (see "Build plan" below). Write the check first, then the code. One task per PR.
 - Never commit secrets; use `.env` files kept out of Git.
+- Keep README.md and CLAUDE.md up to date in the same PR as each task (new commands, env vars, conventions).
+- Server tests run on SQLite (aiosqlite) through the `env` fixture in `server/tests/conftest.py`; migrations are checked against the models in `test_migrations.py`, so add a migration with every model change.
+- Auth: session cookie + HMAC CSRF token (`X-CSRF-Token`); use the `Authed` and `require_csrf` dependencies in `app/auth.py` on new routes.
+- The PyPI package for python-chess is `chess`. Starlette's `UploadFile` (not FastAPI's) is what `request.form()` returns.
+- Scoring modules (`scoring.py`, `classification.py`, `motifs.py`, `explain.py`, `pgn.py`) are pure; keep them free of engine, DB and network imports.
+- Stacked PRs are squash-merged, so after a base merges, merge `origin/main` into the next branch and retarget it to `main`.
 - The PRD's two diagrams (architecture, roadmap) were not exported; the architecture is described in the "System architecture" section.
 
-## Build plan (phase 1 first)
+## Build plan (phase 1 first; tasks 1-6 are done)
 1. server skeleton: FastAPI, Compose with Postgres + Redis, /health, CI
 2. web skeleton for Pages, with `_headers` (COOP/COEP)
 3. Tunnel + DNS
@@ -25,3 +31,5 @@ Self-hosted chess game review site. Full spec: @docs/PRD.md (read it before star
 5. PGN paste/upload + de-duplication
 6. Board and move stepping
 Then phase 2 (engine review), phase 3 (imports/library), phase 4 (coaching). Phase 2 gate: 80% classification agreement on the reference set.
+
+Phase 2 tasks: 7 scoring, 8 classification, 9 motif tagger, 10 explanation templates (all done); 11 Stockfish wrapper, position cache and review pipeline; 12 review API, Redis queue worker and SSE; 13 reference-set regression test (80% gate).
