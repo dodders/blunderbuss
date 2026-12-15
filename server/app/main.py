@@ -8,6 +8,7 @@ from . import __version__
 from .auth import LoginLimiter
 from .auth import router as auth_router
 from .config import Settings, get_settings
+from .games import router as games_router
 from .health import Check, postgres_check, redis_check
 from .health import router as health_router
 
@@ -41,6 +42,7 @@ def create_app(
     )
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(games_router, prefix="/api/v1")
     app.include_router(health_router)  # unversioned alias for container probes
     return app
 

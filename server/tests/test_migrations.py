@@ -23,7 +23,7 @@ def test_migrations_match_models(tmp_path: Path) -> None:
     command.upgrade(cfg, "head")
 
     names = {r[0] for r in sqlite3.connect(db).execute("select name from sqlite_master")}
-    assert {"users", "invites", "sessions"} <= names
+    assert {"users", "invites", "sessions", "games"} <= names
 
     engine = create_engine(f"sqlite:///{db}")
     with engine.connect() as conn:

@@ -1,0 +1,15 @@
+[Event "Good"]
+[Date "2026.12.05"]
+[White "Mia"]
+[Black "Ned"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 1-0
+
+[Event "Bad"]
+[Date "2026.12.05"]
+[White "Oli"]
+[Black "Pat"]
+[Result "*"]
+
+1. e4 e5 2. Nf3 Nf3 3. Bc4 *
