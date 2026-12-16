@@ -9,7 +9,7 @@ through a Chess.com-style review. Spec: [docs/PRD.md](docs/PRD.md). Licence: GPL
 | --- | --- |
 | 1: skeleton, tunnel, auth, PGN import, board | Built. |
 | 2: engine review | Built end to end (scoring, classification incl. book labels, motifs, explanations, Stockfish worker, review API, SSE). The 80% gate waits for the 20 hand-labelled reference games in `fixtures/reference/`. |
-| 3: imports, library, settings | Server side built: Lichess and Chess.com import, library, share links, move notes, bulk actions, settings, linked accounts and sync. Web: sign-in (and invite sign-up), PGN, Lichess and Chess.com import and the library (filters, sort, paging, tags, bulk review/tag/delete) are built; the server review screen is built (badges, best-move arrow, eval bar and graph, key moments); settings (preferences, linked accounts, sync now) and share links with a public shared view are built. Per-move and per-game notes are built. |
+| 3: imports, library, settings | Server side built: Lichess and Chess.com import, library, share links, move notes, bulk actions, settings, linked accounts and sync. Web: sign-in (and invite sign-up), PGN, Lichess and Chess.com import and the library (filters, sort, paging, tags, bulk review/tag/delete) are built; the server review screen is built (badges, best-move arrow, eval bar and graph, key moments); settings (preferences, linked accounts, sync now) and share links with a public shared view are built. Per-move and per-game notes are built, and so is live engine analysis in the browser (Stockfish 19 lite WASM: top 3 lines for the position on the board). Playing your own moves on the board (variations) is not built. |
 | 4: coaching | In progress. The motif tagger now covers double check, discovered attack, back-rank mate, removal of the defender and promotion (trapped piece is not tagged yet). Coaching text is not started. |
 
 ## Run it locally
@@ -76,3 +76,5 @@ internet traffic arrives through the Cloudflare Tunnel.
 ## Credits
 
 Book labels use the [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) dataset (CC0), bundled in `server/app/data/openings.tsv`.
+
+The browser engine is [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0, from the `stockfish` npm package); `npm run dev` and `npm run build` copy its lite builds into `web/public/engine/` (not committed). Browser evaluations use Stockfish 19 lite and will differ slightly from the server's pinned Stockfish 16 reviews.

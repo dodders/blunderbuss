@@ -3,10 +3,11 @@ import type { Key } from "chessground/types";
 import { useEffect, useMemo, useState } from "react";
 
 import Board from "./Board";
+import AnalysisPanel from "./AnalysisPanel";
 import EvalGraph from "./EvalGraph";
 import { loadGame } from "./game";
 import MoveList from "./MoveList";
-import { actionForKey, step } from "./navigation";
+import { actionForKey, isTyping, step } from "./navigation";
 import {
   badgeSvg,
   bestMoveSan,
@@ -16,13 +17,6 @@ import {
   type Review,
   whiteWinPct,
 } from "./review";
-
-function isTyping(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
-  );
-}
 
 export interface ViewPrefs {
   show_arrows: boolean;
@@ -183,6 +177,7 @@ export default function ReviewView({
               </p>
             )}
           </div>
+          <AnalysisPanel fen={loaded.fens[ply]} />
           {ply > 0 && renderNotes?.(ply)}
           <div style={{ maxHeight: 360, overflowY: "auto" }}>
             <MoveList
