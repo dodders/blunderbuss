@@ -55,3 +55,13 @@ async def test_subscribers_see_later_state_changes(queue: JobQueue) -> None:
     await queue.set_state("j1", {"status": "done", "ply": 2, "total": 2})
     await asyncio.wait_for(task, 2)
     assert [e["status"] for e in seen] == ["running", "done"]
+
+
+def test_redis_clients_for_blocking_use_have_no_socket_timeout() -> None:
+    """redis-py 8 defaults to a 5 s socket timeout, which kills the worker's 5 s BRPOP and idle
+    SSE subscriptions (found by running the real worker against a real Redis)."""
+    from app.queue import make_redis
+
+    kwargs = make_redis("redis://localhost:6379/0").connection_pool.connection_kwargs
+    assert "socket_timeout" in kwargs and kwargs["socket_timeout"] is None
+    assert kwargs["health_check_interval"] == 30

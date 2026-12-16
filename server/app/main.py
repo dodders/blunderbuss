@@ -4,7 +4,6 @@ from collections.abc import Mapping
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from . import __version__
@@ -17,7 +16,7 @@ from .health import router as health_router
 from .imports import default_chesscom_factory, default_lichess_factory
 from .imports import router as imports_router
 from .library import router as library_router
-from .queue import JobQueue, RedisQueue
+from .queue import JobQueue, RedisQueue, make_redis
 from .reviews import router as reviews_router
 from .sharing import router as sharing_router
 from .sync import router as sync_router
@@ -43,7 +42,7 @@ def create_app(
     app.state.session_factory = session_factory or async_sessionmaker(
         create_async_engine(settings.database_url, pool_pre_ping=True), expire_on_commit=False
     )
-    app.state.queue = queue or RedisQueue(Redis.from_url(settings.redis_url))
+    app.state.queue = queue or RedisQueue(make_redis(settings.redis_url))
     app.state.lichess_factory = default_lichess_factory
     chesscom_cache: dict[str, tuple[str, str]] = {}  # ETag cache shared by all imports
     app.state.chesscom_factory = lambda: default_chesscom_factory(

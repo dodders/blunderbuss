@@ -16,7 +16,7 @@ from .engine import PRESET_DEPTH, DbCache, StockfishEngine, cached_analyser
 from .evals import Analyser
 from .models import Game, Review
 from .openings import is_book
-from .queue import Job, JobQueue, RedisQueue
+from .queue import Job, JobQueue, RedisQueue, make_redis
 from .review import review_game
 from .review_store import save_review
 
@@ -69,14 +69,12 @@ async def process_job(
 
 
 async def run_worker(settings: Settings, stop: Callable[[], bool] = lambda: False) -> None:
-    from redis.asyncio import Redis
-
     engine = await StockfishEngine.start(
         threads=settings.engine_threads, hash_mb=settings.engine_hash_mb
     )
     db_engine = create_async_engine(settings.database_url, pool_pre_ping=True)
     factory = async_sessionmaker(db_engine, expire_on_commit=False)
-    queue = RedisQueue(Redis.from_url(settings.redis_url))
+    queue = RedisQueue(make_redis(settings.redis_url))
     cache = DbCache(factory)
     log.info("worker ready: %s", engine.version)
     try:

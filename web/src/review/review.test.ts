@@ -70,6 +70,13 @@ describe("bestMoveSan", () => {
     expect(bestMoveSan(move({ classification: "best" }))).toEqual([]);
     expect(bestMoveSan(move({ best_pv: [] }))).toEqual([]);
   });
+  it("is empty for a book move that happens to be the engine's top choice", () => {
+    expect(
+      bestMoveSan(
+        move({ classification: "book", uci: "d2d4", best_uci: "d2d4" }),
+      ),
+    ).toEqual([]);
+  });
   it("stops at an illegal move instead of throwing", () => {
     expect(bestMoveSan(move({ best_pv: ["d2d4", "a1a8"] }))).toEqual(["d4"]);
   });
