@@ -19,7 +19,7 @@ Self-hosted chess game review site. Full spec: @docs/PRD.md (read it before star
 - Server tests run on SQLite (aiosqlite) through the `env` fixture in `server/tests/conftest.py`; migrations are checked against the models in `test_migrations.py`, so add a migration with every model change.
 - Auth: session cookie + HMAC CSRF token (`X-CSRF-Token`); use the `Authed` and `require_csrf` dependencies in `app/auth.py` on new routes.
 - The PyPI package for python-chess is `chess`. Starlette's `UploadFile` (not FastAPI's) is what `request.form()` returns.
-- Scoring modules (`scoring.py`, `classification.py`, `motifs.py`, `explain.py`, `pgn.py`) are pure; keep them free of engine, DB and network imports.
+- Scoring modules (`scoring.py`, `classification.py`, `motifs.py`, `explain.py`, `pgn.py`, `openings.py`) are pure; keep them free of engine, DB and network imports.
 - Imports (`app/imports.py`) run in the API process, never the worker (the worker has no internet). Provider adapters take an injected `httpx.AsyncClient`; tests replay hand-written responses from `fixtures/<provider>/` through `httpx.MockTransport` (no live calls; the recordings follow the provider docs and should be refreshed from the real API when possible). All sources save through `app/importer.py:store_games`.
 - Stacked PRs are squash-merged, so after a base merges, merge `origin/main` into the next branch and retarget it to `main`.
 - The PRD's two diagrams (architecture, roadmap) were not exported; the architecture is described in the "System architecture" section.
@@ -46,3 +46,4 @@ Phase 2 tasks: 7 scoring, 8 classification, 9 motif tagger, 10 explanation templ
 - Web provider imports (`ProviderImport.tsx`) start a job and follow it with `followJob` (SSE); job states carry `summary` (done) or `error` (failed). Tests stub `EventSource` (see `ProviderImport.test.tsx`).
 - Web library (`Library.tsx`): filters go to `GET /games` via `listGames(page, filters)` (default sort `-date` is omitted from the URL); bulk actions call `POST /games/bulk`; delete needs a second confirm click. The table stays mounted while a page loads (`keepPreviousData`).
 - Web notes (`Notes.tsx`): `ReviewView` takes `renderNotes(ply)` so only the owner's view shows the editor (the shared view never does); saving an empty move note deletes it. Typing in a textarea does not trigger the board's arrow-key navigation.
+- Book labels: `app/openings.py` (pure; bundled CC0 TSV in `app/data/`, matched by position so transpositions count). `review_game` only grants `book` until the first move that leaves the book, and `classify` never lets book hide a blunder (the dataset has joke lines such as the Fool's Mate). Refresh the TSV from lichess-org/chess-openings occasionally.

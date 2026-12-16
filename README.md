@@ -8,7 +8,7 @@ through a Chess.com-style review. Spec: [docs/PRD.md](docs/PRD.md). Licence: GPL
 | Phase | State |
 | --- | --- |
 | 1: skeleton, tunnel, auth, PGN import, board | Built. |
-| 2: engine review | Built end to end (scoring, classification, motifs, explanations, Stockfish worker, review API, SSE). The 80% gate waits for the 20 hand-labelled reference games in `fixtures/reference/`. |
+| 2: engine review | Built end to end (scoring, classification incl. book labels, motifs, explanations, Stockfish worker, review API, SSE). The 80% gate waits for the 20 hand-labelled reference games in `fixtures/reference/`. |
 | 3: imports, library, settings | Server side built: Lichess and Chess.com import, library, share links, move notes, bulk actions, settings, linked accounts and sync. Web: sign-in (and invite sign-up), PGN, Lichess and Chess.com import and the library (filters, sort, paging, tags, bulk review/tag/delete) are built; the server review screen is built (badges, best-move arrow, eval bar and graph, key moments); settings (preferences, linked accounts, sync now) and share links with a public shared view are built. Per-move and per-game notes are built. |
 | 4: coaching | In progress. The motif tagger now covers double check, discovered attack, back-rank mate, removal of the defender and promotion (trapped piece is not tagged yet). Coaching text is not started. |
 
@@ -72,3 +72,7 @@ Nightly sync: the Compose `sync` service runs `python -m app.sync --nightly`; ru
 
 No service may publish a port off loopback (`server/tests/test_compose_no_inbound.py`); all
 internet traffic arrives through the Cloudflare Tunnel.
+
+## Credits
+
+Book labels use the [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) dataset (CC0), bundled in `server/app/data/openings.tsv`.

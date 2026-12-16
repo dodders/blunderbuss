@@ -70,10 +70,11 @@ def classify(facts: MoveFacts, t: Thresholds = DEFAULT_THRESHOLDS) -> Label:
     loss = max(0.0, facts.best_win - facts.played_win)
     if facts.legal_moves == 1:
         return "forced"
-    if facts.is_book:
-        return "book"
-
     base = _base(loss, facts, t)
+    # A named line is theory, except for joke "openings" such as the Fool's Mate: a move that
+    # throws the game away is still a blunder.
+    if facts.is_book and base != "blunder":
+        return "book"
 
     if (
         base in ("best", "excellent")
