@@ -8,9 +8,9 @@ through a Chess.com-style review. Spec: [docs/PRD.md](docs/PRD.md). Licence: GPL
 | Phase | State |
 | --- | --- |
 | 1: skeleton, tunnel, auth, PGN import, board | Built. The web app has no login or import screens yet, so the board works on pasted PGN only. |
-| 2: engine review | In progress. Scoring, classification, motif tagger and explanation templates are built as pure functions. The Stockfish worker, review API and the 80% reference-set gate are next. |
-| 3: imports, library, settings | In progress. Lichess and Chess.com import are built. The library (filters, paging, tags, notes, collections, delete) is built; share links, move notes, bulk actions, settings, linked accounts and sync are built. Phase 3 is done apart from web screens. |
-| 4: coaching | Not started |
+| 2: engine review | Built end to end (scoring, classification, motifs, explanations, Stockfish worker, review API, SSE). The 80% gate waits for the 20 hand-labelled reference games in `fixtures/reference/`. |
+| 3: imports, library, settings | Server side built: Lichess and Chess.com import, library, share links, move notes, bulk actions, settings, linked accounts and sync. Web screens are not built yet. |
+| 4: coaching | In progress. The motif tagger now covers double check, discovered attack, back-rank mate, removal of the defender and promotion (trapped piece is not tagged yet). Coaching text is not started. |
 
 ## Run it locally
 

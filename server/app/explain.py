@@ -39,7 +39,18 @@ class ExplainFacts:
     piece_lost: str | None = None  # e.g. "knight": material lost on the line, if computed
 
 
-_PRIORITY = {"mate": 0, "fork": 1, "skewer": 2, "pin": 3, "hanging_piece": 4}
+_PRIORITY = {
+    "back_rank_mate": 0,
+    "mate": 1,
+    "double_check": 2,
+    "fork": 3,
+    "discovered_attack": 4,
+    "skewer": 5,
+    "pin": 6,
+    "removal_of_defender": 7,
+    "hanging_piece": 8,
+    "promotion": 9,
+}
 
 
 def _ranked(motifs: list[Motif]) -> list[Motif]:
@@ -67,6 +78,16 @@ def _allowed(m: Motif, reply: str | None, ply: int) -> str | None:
         return f"It allows {who}, which skewers {_target_piece(m.squares[1])}."
     if m.kind == "hanging_piece":
         return f"It leaves the piece on {m.squares[0]} hanging to {who}."
+    if m.kind == "back_rank_mate":
+        return f"It allows {who}, a back-rank mate."
+    if m.kind == "double_check":
+        return f"It allows {who}, a double check."
+    if m.kind == "discovered_attack":
+        return f"It allows {who}, a discovered attack on {_target_piece(m.squares[1])}."
+    if m.kind == "removal_of_defender":
+        return f"It allows {who}, which removes the defender of {_target_piece(m.squares[1])}."
+    if m.kind == "promotion":
+        return f"It allows {who}, which promotes a pawn on {m.squares[0]}."
     return None
 
 
@@ -81,6 +102,16 @@ def _missed(m: Motif, ply: int) -> str | None:
         return _pick(["Missed skewer.", "A skewer was available."], ply)
     if m.kind == "hanging_piece":
         return f"It missed the undefended piece on {m.squares[0]}."
+    if m.kind == "back_rank_mate":
+        return "Missed a back-rank mate."
+    if m.kind == "double_check":
+        return _pick(["Missed a double check.", "A double check was available."], ply)
+    if m.kind == "discovered_attack":
+        return _pick(["Missed a discovered attack.", "A discovered attack was available."], ply)
+    if m.kind == "removal_of_defender":
+        return f"Missed removing the defender of {_target_piece(m.squares[1])}."
+    if m.kind == "promotion":
+        return "Missed a promotion."
     return None
 
 
