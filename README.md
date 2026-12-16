@@ -44,6 +44,7 @@ OWNER_PASSWORD=... python -m app.cli create-owner you@example.com
 | `POSTGRES_PASSWORD` | Database password (required) |
 | `SECRET_KEY` | Signs CSRF tokens (required; `openssl rand -hex 32`) |
 | `COOKIE_SECURE` | `false` for local http dev, `true` in production |
+| `SYNC_HOUR_UTC` | Hour (UTC, default 3) when the `sync` service syncs linked accounts that have "sync every night" on |
 | `CONTACT_EMAIL` | Optional. Put in the Chess.com User-Agent, which that API asks clients to do |
 | `CORS_ORIGINS` | JSON list of allowed web origins (default `["http://localhost:5173"]`) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Only for `docker compose --profile tunnel up -d` |
@@ -65,8 +66,7 @@ CI runs the same, path-filtered per folder (`.github/workflows/`).
 `POST/DELETE /games/{id}/share` and the public `GET /shared/{token}`,
 `GET/PUT /settings` (preferences), `PUT/DELETE /settings/accounts/{lichess|chesscom}` (linked usernames, optional
 encrypted Lichess token, nightly sync flag) and `POST /sync/{provider}` (incremental sync job).
-Nightly sync: run `python -m app.sync` from cron or a scheduled container; it syncs every account with
-`auto_sync` on. State-changing calls need the `X-CSRF-Token` returned by login/`/me`.
+Nightly sync: the Compose `sync` service runs `python -m app.sync --nightly`; run `python -m app.sync` once by hand to sync now. State-changing calls need the `X-CSRF-Token` returned by login/`/me`.
 
 ## Security rules enforced by tests
 
