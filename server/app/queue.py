@@ -69,6 +69,13 @@ class MemoryQueue:
             self._subs[job_id].remove(q)
 
 
+def make_redis(url: str) -> Redis:
+    """A client for blocking use. redis-py 8 defaults to a 5 s socket timeout, which a 5 s BRPOP
+    (the worker's idle wait) or an idle pub/sub subscription (SSE) runs into and dies with a
+    TimeoutError. No socket timeout, plus a periodic health check, keeps long waits working."""
+    return Redis.from_url(url, socket_timeout=None, health_check_interval=30)
+
+
 class RedisQueue:
     def __init__(self, client: Redis) -> None:
         self.r = client

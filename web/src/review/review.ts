@@ -99,9 +99,14 @@ export function uciLineToSan(fen: string, moves: string[]): string[] {
   return out;
 }
 
-/** The engine's better line as SAN, empty when the played move was best. */
+/** The engine's better line as SAN, empty when the played move was the engine's choice. */
 export function bestMoveSan(m: ReviewMove): string[] {
-  if (m.classification === "best" || m.best_pv.length === 0) return [];
+  if (
+    m.classification === "best" ||
+    m.best_uci === m.uci ||
+    m.best_pv.length === 0
+  )
+    return [];
   return uciLineToSan(m.fen_before, m.best_pv);
 }
 

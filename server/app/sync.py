@@ -178,11 +178,10 @@ def seconds_until_hour(hour: int, now: datetime | None = None) -> float:
 
 
 async def _sync_once() -> None:
-    from redis.asyncio import Redis
     from sqlalchemy.ext.asyncio import create_async_engine
 
     from .imports import default_chesscom_factory, default_lichess_factory
-    from .queue import RedisQueue
+    from .queue import RedisQueue, make_redis
 
     s = get_settings()
     engine = create_async_engine(s.database_url)
@@ -191,7 +190,7 @@ async def _sync_once() -> None:
         async_sessionmaker(engine, expire_on_commit=False),
         default_lichess_factory,
         lambda: default_chesscom_factory(s.contact_email, cache),
-        RedisQueue(Redis.from_url(s.redis_url)),
+        RedisQueue(make_redis(s.redis_url)),
         s.secret_key,
     )
     await engine.dispose()
