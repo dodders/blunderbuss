@@ -1,12 +1,12 @@
 """Incremental sync of linked accounts: on demand (`POST /sync/{provider}`) and nightly
-(`python -m app.sync`, run from cron or a Compose schedule). Runs in the API/CLI process, never
-the worker, because the worker has no internet access."""
+(`python -m app.sync`; `--nightly` loops, waiting for SYNC_HOUR_UTC each day). Runs in the
+API or CLI process, never the worker, because the worker has no internet access."""
 
 import asyncio
 import uuid
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -168,7 +168,16 @@ async def sync_all(
     return {"synced": synced, "failed": failed}
 
 
-async def _main() -> None:
+def seconds_until_hour(hour: int, now: datetime | None = None) -> float:
+    """Seconds until the next `hour`:00 UTC; exactly on the hour waits a full day."""
+    now = now or datetime.now(UTC)
+    target = now.replace(hour=hour, minute=0, second=0, microsecond=0)
+    if target <= now:
+        target += timedelta(days=1)
+    return (target - now).total_seconds()
+
+
+async def _sync_once() -> None:
     from redis.asyncio import Redis
     from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -189,5 +198,20 @@ async def _main() -> None:
     print(f"Synced {result['synced']} accounts, {result['failed']} failed")
 
 
+async def _nightly(hour: int) -> None:
+    while True:
+        await asyncio.sleep(seconds_until_hour(hour))
+        try:
+            await _sync_once()
+        except Exception as e:  # keep the loop alive; the next night tries again
+            print(f"Nightly sync failed: {e}")
+
+
 if __name__ == "__main__":
-    asyncio.run(_main())
+    import os
+    import sys
+
+    if "--nightly" in sys.argv:
+        asyncio.run(_nightly(int(os.environ.get("SYNC_HOUR_UTC", "3"))))
+    else:
+        asyncio.run(_sync_once())

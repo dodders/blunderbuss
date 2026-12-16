@@ -37,6 +37,23 @@ services:
       redis: { condition: service_healthy }
     restart: unless-stopped
 
+  # Nightly sync of linked Lichess / Chess.com accounts (those with "sync every night" on).
+  # Needs internet like the api, and the data stores like the worker. Runs at SYNC_HOUR_UTC.
+  sync:
+    build: ../server
+    command: ["python", "-m", "app.sync", "--nightly"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://blunderbuss:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/blunderbuss
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?set in .env}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      SYNC_HOUR_UTC: ${SYNC_HOUR_UTC:-3}
+    networks: [default, backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
   # Outbound-only tunnel to Cloudflare: the only way in from the internet.
   # Opt in with `docker compose --profile tunnel up -d` (needs CLOUDFLARE_TUNNEL_TOKEN in .env;
   # not marked required because Compose interpolates even inactive profiles).
