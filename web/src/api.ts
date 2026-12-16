@@ -134,8 +134,39 @@ export const register = async (
 
 export const logout = () => request<void>("POST", "/auth/logout");
 
-export const listGames = (page = 1) =>
-  request<GameList>("GET", `/games?page=${page}`);
+export interface GameFilters {
+  q?: string;
+  source?: string;
+  result?: string;
+  color?: string;
+  tag?: string;
+  has_blunders?: boolean;
+  sort?: string;
+}
+
+export function listGames(page = 1, filters: GameFilters = {}) {
+  const params = new URLSearchParams({ page: String(page) });
+  for (const [key, value] of Object.entries(filters)) {
+    const isDefault = key === "sort" && value === "-date"; // the server's default order
+    if (value !== undefined && value !== "" && value !== false && !isDefault)
+      params.set(key, String(value));
+  }
+  return request<GameList>("GET", `/games?${params}`);
+}
+
+export interface BulkBody {
+  ids: number[];
+  action: "delete" | "tag" | "untag" | "review";
+  tag?: string;
+  preset?: "quick" | "standard" | "deep";
+}
+
+export const bulkGames = (body: BulkBody) =>
+  request<{ affected: number; skipped: number; job_ids?: string[] }>(
+    "POST",
+    "/games/bulk",
+    body,
+  );
 
 export const importPgn = (text: string) =>
   request<PgnImportResult>("POST", "/imports/pgn", { text });
