@@ -245,3 +245,21 @@ export interface SharedReview {
 
 export const getShared = (token: string) =>
   request<SharedReview>("GET", `/shared/${encodeURIComponent(token)}`);
+
+export interface LichessImportBody {
+  game?: string;
+  username?: string;
+  max?: number;
+}
+
+export interface ChessComImportBody {
+  username: string;
+  game?: string;
+  max?: number;
+}
+
+export const importLichess = (body: LichessImportBody) =>
+  request<{ job_id: string }>("POST", "/imports/lichess", body);
+
+export const importChessCom = (body: ChessComImportBody) =>
+  request<{ job_id: string }>("POST", "/imports/chesscom", body);

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { importPgn, importPgnFile } from "../api";
+import ProviderImport from "./ProviderImport";
 
 export default function Import() {
   const client = useQueryClient();
@@ -55,6 +56,8 @@ export default function Import() {
           )}
         </div>
       )}
+      <ProviderImport provider="lichess" />
+      <ProviderImport provider="chesscom" />
     </section>
   );
 }
