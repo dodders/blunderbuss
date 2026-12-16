@@ -294,3 +294,12 @@ export const importLichess = (body: LichessImportBody) =>
 
 export const importChessCom = (body: ChessComImportBody) =>
   request<{ job_id: string }>("POST", "/imports/chesscom", body);
+
+export const getNotes = (gameId: number) =>
+  request<Record<string, string>>("GET", `/games/${gameId}/notes`);
+
+export const saveNote = (gameId: number, ply: number, text: string) =>
+  request<{ text: string }>("PUT", `/games/${gameId}/notes/${ply}`, { text });
+
+export const saveGameNote = (gameId: number, note: string) =>
+  request<GameDetail>("PATCH", `/games/${gameId}`, { note });

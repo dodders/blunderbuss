@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { loadGame } from "../review/game";
 import ReviewView from "../review/ReviewView";
+import { GameNote, MoveNote } from "./Notes";
 import ShareControls from "./ShareControls";
 
 const IN_PROGRESS = ["queued", "running"];
@@ -56,8 +57,10 @@ export default function GameReview({ gameId }: { gameId: number }) {
         pgn={g.pgn}
         prefs={settings.data?.preferences}
         key={settings.data ? "p" : "d"}
+        renderNotes={(ply) => <MoveNote gameId={gameId} ply={ply} />}
       >
         <ShareControls gameId={gameId} />
+        <GameNote gameId={gameId} initial={g.note} />
       </ReviewView>
     );
   }
