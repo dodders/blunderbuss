@@ -59,6 +59,10 @@ def test_forced_when_only_one_legal_move_beats_everything() -> None:
     assert classify(facts(legal_moves=1, is_book=True, is_best=True)) == "forced"
 
 
+def test_a_book_move_that_loses_the_game_is_still_a_blunder() -> None:
+    assert classify(facts(is_book=True, best_win=60, played_win=0)) == "blunder"
+
+
 def test_book_applies_to_opening_moves() -> None:
     assert classify(facts(is_book=True, best_win=50, played_win=40)) == "book"
 

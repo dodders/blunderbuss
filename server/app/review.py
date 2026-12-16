@@ -133,6 +133,7 @@ async def review_game(
         boards.append(nxt)
 
     evals: list[PositionEval] = []
+    in_book = is_book is not None  # book only holds until the first move that leaves it
     for i, board in enumerate(boards):
         evals.append(terminal_eval(board) if board.is_game_over() else await analyse(board.fen()))
         if on_progress:
@@ -145,6 +146,8 @@ async def review_game(
     previous: str | None = None
 
     for i, move in enumerate(played):
+        booked = bool(in_book and is_book and is_book(boards[i + 1].fen()))
+        in_book = booked
         board, before, after = boards[i], evals[i], evals[i + 1]
         mover = board.turn
         color: Color = "w" if mover == chess.WHITE else "b"
@@ -165,7 +168,7 @@ async def review_game(
                 if len(before.lines) > 1
                 else None,
                 legal_moves=board.legal_moves.count(),
-                is_book=bool(is_book and is_book(boards[i + 1].fen())),
+                is_book=booked,
                 sacrifices_material=sacrifices_material(board, move, reply_pv),
                 opponent_class=previous,
             ),

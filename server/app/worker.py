@@ -15,6 +15,7 @@ from .config import Settings, get_settings
 from .engine import PRESET_DEPTH, DbCache, StockfishEngine, cached_analyser
 from .evals import Analyser
 from .models import Game, Review
+from .openings import is_book
 from .queue import Job, JobQueue, RedisQueue
 from .review import review_game
 from .review_store import save_review
@@ -52,7 +53,7 @@ async def process_job(
             async def progress(done: int, total: int) -> None:
                 await queue.set_state(job.id, state("running", ply=done, total=total))
 
-            result = await review_game(game.pgn, analyse, on_progress=progress)
+            result = await review_game(game.pgn, analyse, is_book=is_book, on_progress=progress)
             await save_review(db, game.id, job.preset, engine_version, result, review=review)
         await queue.set_state(
             job.id, state("done", ply=len(result.moves) + 1, total=len(result.moves) + 1)

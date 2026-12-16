@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .classification import Label
 from .evals import Analyser
+from .openings import is_book
 from .review import review_game
 
 GATE = 0.80
@@ -82,7 +83,7 @@ def agreement(refs: list[RefGame], predicted: dict[str, dict[int, str]]) -> Agre
 
 
 async def review_labels(pgn: str, analyse: Analyser) -> dict[int, str]:
-    result = await review_game(pgn, analyse)
+    result = await review_game(pgn, analyse, is_book=is_book)
     return {m.ply: m.classification for m in result.moves}
 
 
