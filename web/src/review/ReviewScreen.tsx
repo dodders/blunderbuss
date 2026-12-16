@@ -7,7 +7,10 @@ import MoveList from "./MoveList";
 import { actionForKey, step } from "./navigation";
 
 function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+  return (
+    target instanceof HTMLElement &&
+    /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
+  );
 }
 
 function Player({ name, elo }: { name: string; elo?: string }) {
@@ -95,14 +98,23 @@ export default function ReviewScreen() {
       {game && !game.ok && <div role="alert">{game.error}</div>}
 
       {loaded && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "1.5rem", alignItems: "flex-start" }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "1.5rem",
+            alignItems: "flex-start",
+          }}
+        >
           <div>
             {flipped ? white : black}
             <Board
               fen={loaded.fens[ply]}
               lastMove={lastMove}
               orientation={orientation}
-              onWheelStep={(d) => setPly((p) => step(p, total, d === 1 ? "next" : "prev"))}
+              onWheelStep={(d) =>
+                setPly((p) => step(p, total, d === 1 ? "next" : "prev"))
+              }
             />
             {flipped ? black : white}
           </div>

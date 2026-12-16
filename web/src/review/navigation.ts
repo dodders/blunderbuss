@@ -26,7 +26,10 @@ const KEYS: Record<string, Action> = {
   F: "flip",
 };
 
-export function actionForKey(key: string, mods: { shift: boolean }): Action | null {
+export function actionForKey(
+  key: string,
+  mods: { shift: boolean },
+): Action | null {
   if (mods.shift && key.startsWith("Arrow")) return null; // Shift+arrows are reserved for key moments
   return KEYS[key] ?? null;
 }

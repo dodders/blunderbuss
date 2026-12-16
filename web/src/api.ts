@@ -1,6 +1,145 @@
-export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+export const API_URL: string =
+  import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
-export async function fetchHealth(): Promise<void> {
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export interface User {
+  id: number;
+  email: string;
+  role: "owner" | "player";
+  csrf_token: string;
+}
+
+export interface GameSummary {
+  id: number;
+  source: string;
+  white: string;
+  black: string;
+  white_elo: number | null;
+  black_elo: number | null;
+  result: string;
+  time_control: string | null;
+  eco: string | null;
+  opening: string | null;
+  played_at: string | null;
+  tags: string[];
+  review_id: number | null;
+  review_status: string | null;
+  accuracy_white: number | null;
+  accuracy_black: number | null;
+  blunders: number | null;
+}
+
+export interface GameList {
+  items: GameSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface PgnImportResult {
+  imported: number[];
+  duplicates: number;
+  errors: unknown[];
+  summary: string;
+}
+
+let csrf = "";
+
+/** Turns a FastAPI error body (`{detail: string | {message} | [{msg}]}`) into one sentence. */
+function messageFrom(body: unknown, fallback: string): string {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail) && detail.length) {
+    const first = detail[0] as { msg?: string };
+    if (first.msg) return first.msg;
+  }
+  if (detail && typeof detail === "object" && "message" in detail) {
+    return String((detail as { message: unknown }).message);
+  }
+  return fallback;
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  let payload: BodyInit | undefined;
+  if (body instanceof FormData) {
+    payload = body;
+  } else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  if (method !== "GET" && csrf) headers["X-CSRF-Token"] = csrf;
+  const res = await fetch(`${API_URL}/api/v1${path}`, {
+    method,
+    headers,
+    body: payload,
+    credentials: "include",
+  });
+  if (res.status === 204) return undefined as T;
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      messageFrom(data, `Request failed (${res.status})`),
+    );
+  return data as T;
+}
+
+function remember(user: User): User {
+  csrf = user.csrf_token;
+  return user;
+}
+
+/** TanStack Query rejects `undefined` results, so a healthy check returns `true`. */
+export async function fetchHealth(): Promise<true> {
   const res = await fetch(`${API_URL}/api/v1/health`);
   if (!res.ok) throw new Error(`health check failed: ${res.status}`);
+  return true;
+}
+
+/** The signed-in user, or null when there is no session. */
+export async function fetchMe(): Promise<User | null> {
+  try {
+    return remember(await request<User>("GET", "/me"));
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) return null;
+    throw e;
+  }
+}
+
+export const login = async (email: string, password: string) =>
+  remember(await request<User>("POST", "/auth/login", { email, password }));
+
+export const register = async (
+  token: string,
+  email: string,
+  password: string,
+) =>
+  remember(
+    await request<User>("POST", "/auth/register", { token, email, password }),
+  );
+
+export const logout = () => request<void>("POST", "/auth/logout");
+
+export const listGames = (page = 1) =>
+  request<GameList>("GET", `/games?page=${page}`);
+
+export const importPgn = (text: string) =>
+  request<PgnImportResult>("POST", "/imports/pgn", { text });
+
+export async function importPgnFile(file: File): Promise<PgnImportResult> {
+  const form = new FormData();
+  form.append("file", file);
+  return request<PgnImportResult>("POST", "/imports/pgn", form);
 }
