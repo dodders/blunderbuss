@@ -84,3 +84,23 @@ def test_the_most_important_motif_is_reported_first() -> None:
     fork = Motif("fork", 0, ("c7", "a8", "e8"), None)
     text = explain(facts(best_san="Nc7+", missed=[pin, fork], ply=0))
     assert "fork" in text.lower() and "pin" not in text.lower()
+
+
+def test_phase_4_motifs_are_allowed_and_missed_in_words() -> None:
+    cases = {
+        "double_check": (("e1", "c7"), "double check"),
+        "discovered_attack": (("e1", "e7"), "discovered attack"),
+        "back_rank_mate": (("a8",), "back-rank mate"),
+        "removal_of_defender": (("f7", "d8"), "defender"),
+        "promotion": (("a8",), "promot"),
+    }
+    for kind, (squares, word) in cases.items():
+        m = Motif(kind, 0, squares, None)
+        assert word in explain(facts(punish_san="Rxf7", allowed=[m])), kind
+        assert word in explain(facts(missed=[m])).lower(), kind
+
+
+def test_back_rank_mate_outranks_plain_mate_in_missed_text() -> None:
+    mate = Motif("mate", 0, ("a8",), 1)
+    back = Motif("back_rank_mate", 0, ("a8",), None)
+    assert "back-rank" in explain(facts(missed=[mate, back]))

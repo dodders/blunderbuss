@@ -1,3 +1,5 @@
+import chess
+
 from app.motifs import Motif, tag_line
 
 
@@ -54,7 +56,7 @@ def test_pawn_grab_is_not_a_hanging_piece() -> None:
 
 def test_mate_in_one() -> None:
     fen = "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"
-    (m,) = tag_line(fen, ["a1a8"])
+    (m,) = [m for m in tag_line(fen, ["a1a8"]) if m.kind == "mate"]
     assert (m.kind, m.detail, m.ply) == ("mate", 1, 0)
 
 
@@ -79,3 +81,75 @@ def test_illegal_pv_move_raises() -> None:
 
     with pytest.raises(ValueError):
         tag_line("4k3/8/8/8/8/8/8/4K3 w - - 0 1", ["a1a8"])
+
+
+# ---- phase 4 motifs
+
+
+def test_double_check() -> None:
+    # Nc7+ checks the king and uncovers the e-file rook: a double check
+    fen = "4k3/8/4N3/8/8/8/8/4RK2 w - - 0 1"
+    ms = tag_line(fen, ["e6c7"])
+    assert "double_check" in [m.kind for m in ms]
+    (m,) = [m for m in ms if m.kind == "double_check"]
+    assert set(m.squares) == {"c7", "e1"}
+
+
+def test_single_check_is_not_double_check() -> None:
+    assert "double_check" not in kinds("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", ["a1a8"])
+
+
+def test_discovered_attack_on_a_queen() -> None:
+    # The knight leaves the e-file: the rook now attacks the queen on e7
+    fen = "7k/4q3/8/8/4N3/8/8/K3R3 w - - 0 1"
+    ms = [m for m in tag_line(fen, ["e4c3"]) if m.kind == "discovered_attack"]
+    assert [m.squares for m in ms] == [("e1", "e7")]
+
+
+def test_discovered_check_is_a_discovered_attack() -> None:
+    fen = "4k3/8/8/8/4N3/8/8/K3R3 w - - 0 1"
+    assert "discovered_attack" in kinds(fen, ["e4c3"])
+
+
+def test_moving_the_attacker_itself_is_not_a_discovered_attack() -> None:
+    fen = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+    assert "discovered_attack" not in kinds(fen, ["a1a8"])
+
+
+def test_attack_that_already_existed_is_not_discovered() -> None:
+    fen = "4q2k/8/8/8/4N3/8/8/K3R3 w - - 0 1"  # e-file blocked by the knight, queen on e8
+    ms = [m for m in tag_line(fen, ["e4c3"]) if m.kind == "discovered_attack"]
+    assert [m.squares for m in ms] == [("e1", "e8")]
+    # Same position with the rook already attacking along the file: nothing new
+    assert "discovered_attack" not in kinds("4q2k/8/8/8/8/N7/8/K3R3 w - - 0 1", ["a3c4"])
+
+
+def test_back_rank_mate() -> None:
+    fen = "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"
+    assert "back_rank_mate" in kinds(fen, ["a1a8"])
+
+
+def test_mate_off_the_back_rank_is_not_back_rank_mate() -> None:
+    # Queen mates a king on e4 in the open
+    fen = "8/8/8/8/4k3/8/Q7/K1R5 w - - 0 1"
+    ms = kinds(fen, ["c1c4"])
+    assert "back_rank_mate" not in ms
+
+
+def test_promotion() -> None:
+    fen = "8/P3k3/8/8/8/8/8/4K3 w - - 0 1"
+    (m,) = [m for m in tag_line(fen, ["a7a8q"]) if m.kind == "promotion"]
+    assert m.squares == ("a8",) and m.detail == chess.QUEEN
+
+
+def test_removal_of_the_defender() -> None:
+    # Bxc6 removes the knight that defended the rook on e5... c6 knight guards e5? use a clear case:
+    # black rook on d8 is defended only by the knight on f7; Rxf7 removes it and the rook hangs.
+    fen = "3r2k1/5n2/8/8/8/8/8/3RKR2 w - - 0 1"
+    ms = [m for m in tag_line(fen, ["f1f7"]) if m.kind == "removal_of_defender"]
+    assert [m.squares for m in ms] == [("f7", "d8")]
+
+
+def test_capturing_a_defender_that_leaves_nothing_loose_is_not_tagged() -> None:
+    fen = "3r2k1/5n2/8/8/8/8/8/4KR2 w - - 0 1"  # nothing attacks d8 afterwards
+    assert "removal_of_defender" not in kinds(fen, ["f1f7"])
