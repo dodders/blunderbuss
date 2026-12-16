@@ -17,7 +17,10 @@ export default function MoveList({ moves, ply, onSelect }: Props) {
           type="button"
           aria-current={ply === i + 1 ? "step" : undefined}
           onClick={() => onSelect(i + 1)}
-          style={{ fontWeight: ply === i + 1 ? 700 : 400, background: ply === i + 1 ? "#dbeafe" : "none" }}
+          style={{
+            fontWeight: ply === i + 1 ? 700 : 400,
+            background: ply === i + 1 ? "#dbeafe" : "none",
+          }}
         >
           {moves[i].san}
         </button>

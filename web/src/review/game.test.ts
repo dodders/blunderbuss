@@ -16,9 +16,17 @@ describe("loadGame", () => {
     const g = loadGame(ANNOTATED);
     expect(g.ok).toBe(true);
     if (!g.ok) return;
-    expect(g.moves.map((m) => m.san)).toEqual(["e4", "e5", "Nf3", "Nc6", "Bb5"]);
+    expect(g.moves.map((m) => m.san)).toEqual([
+      "e4",
+      "e5",
+      "Nf3",
+      "Nc6",
+      "Bb5",
+    ]);
     expect(g.fens).toHaveLength(6); // start + one per ply
-    expect(g.fens[0]).toMatch(/^rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq/);
+    expect(g.fens[0]).toMatch(
+      /^rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq/,
+    );
     expect(g.moves[0]).toMatchObject({ from: "e2", to: "e4" });
     expect(g.headers.White).toBe("Carol");
   });

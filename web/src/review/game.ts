@@ -23,12 +23,17 @@ export function loadGame(pgn: string): LoadedGame {
   try {
     chess.loadPgn(pgn);
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Could not read that PGN." };
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Could not read that PGN.",
+    };
   }
   const history = chess.history({ verbose: true });
-  if (history.length === 0) return { ok: false, error: "No moves found in that PGN." };
+  if (history.length === 0)
+    return { ok: false, error: "No moves found in that PGN." };
   const headers: Record<string, string> = {};
-  for (const [k, v] of Object.entries(chess.getHeaders())) if (v) headers[k] = v;
+  for (const [k, v] of Object.entries(chess.getHeaders()))
+    if (v) headers[k] = v;
   return {
     ok: true,
     headers,

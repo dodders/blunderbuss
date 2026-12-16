@@ -14,7 +14,12 @@ interface Props {
   onWheelStep?: (direction: 1 | -1) => void;
 }
 
-export default function Board({ fen, lastMove, orientation, onWheelStep }: Props) {
+export default function Board({
+  fen,
+  lastMove,
+  orientation,
+  onWheelStep,
+}: Props) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const wheel = useRef(onWheelStep);
@@ -25,7 +30,10 @@ export default function Board({ fen, lastMove, orientation, onWheelStep }: Props
 
   useEffect(() => {
     const node = el.current!;
-    api.current = Chessground(node, { viewOnly: true, animation: { duration: 120 } });
+    api.current = Chessground(node, {
+      viewOnly: true,
+      animation: { duration: 120 },
+    });
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       wheel.current?.(e.deltaY > 0 ? 1 : -1);
@@ -45,7 +53,11 @@ export default function Board({ fen, lastMove, orientation, onWheelStep }: Props
 
   return (
     <div style={{ width: "min(90vw, 560px)", aspectRatio: "1" }}>
-      <div ref={el} data-testid="board" style={{ width: "100%", height: "100%" }} />
+      <div
+        ref={el}
+        data-testid="board"
+        style={{ width: "100%", height: "100%" }}
+      />
     </div>
   );
 }

@@ -37,9 +37,14 @@ describe("ReviewScreen", () => {
     expect(lastSet().fen).toMatch(/^rnbqkbnr\/pppppppp/);
 
     await user.keyboard("{ArrowRight}");
-    expect(lastSet().fen).toMatch(/^rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b/);
+    expect(lastSet().fen).toMatch(
+      /^rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b/,
+    );
     expect(lastSet().lastMove).toEqual(["e2", "e4"]);
-    expect(screen.getByRole("button", { name: "e4" })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: "e4" })).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
 
     await user.keyboard("{ArrowRight}{ArrowRight}");
     expect(lastSet().lastMove).toEqual(["g1", "f3"]);
