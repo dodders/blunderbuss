@@ -1,3 +1,5 @@
+import type { Review } from "./review/review";
+
 export const API_URL: string =
   import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -142,4 +144,50 @@ export async function importPgnFile(file: File): Promise<PgnImportResult> {
   const form = new FormData();
   form.append("file", file);
   return request<PgnImportResult>("POST", "/imports/pgn", form);
+}
+
+export interface GameDetail extends GameSummary {
+  pgn: string;
+  note: string;
+}
+
+export const getGame = (id: number) =>
+  request<GameDetail>("GET", `/games/${id}`);
+
+export const getReview = (id: number) =>
+  request<Review>("GET", `/reviews/${id}`);
+
+export const startReview = (
+  gameId: number,
+  preset: "quick" | "standard" | "deep" = "standard",
+) =>
+  request<{ review_id: number; job_id: string }>(
+    "POST",
+    `/games/${gameId}/reviews`,
+    { preset },
+  );
+
+export interface JobState {
+  status: "queued" | "running" | "done" | "failed";
+  ply?: number;
+  total?: number;
+  error?: string;
+}
+
+/** Follow a job over SSE. Returns a function that stops listening. */
+export function followJob(
+  jobId: string,
+  onState: (s: JobState) => void,
+): () => void {
+  if (typeof EventSource === "undefined") return () => undefined;
+  const source = new EventSource(`${API_URL}/api/v1/jobs/${jobId}/events`, {
+    withCredentials: true,
+  });
+  source.onmessage = (e) => {
+    const state = JSON.parse(e.data) as JobState;
+    onState(state);
+    if (state.status === "done" || state.status === "failed") source.close();
+  };
+  source.onerror = () => source.close(); // the status poll still notices a finished review
+  return () => source.close();
 }

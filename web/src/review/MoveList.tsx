@@ -1,13 +1,16 @@
 import type { MoveInfo } from "./game";
+import { LABELS } from "./review";
 
 interface Props {
   moves: MoveInfo[];
   /** Number of plies played; 0 is the start position. */
   ply: number;
   onSelect: (ply: number) => void;
+  /** Classification per ply (index 0 is ply 1); shown as a coloured mark after the move. */
+  labels?: string[];
 }
 
-export default function MoveList({ moves, ply, onSelect }: Props) {
+export default function MoveList({ moves, ply, onSelect, labels }: Props) {
   const rows: number[] = [];
   for (let i = 0; i < moves.length; i += 2) rows.push(i);
   const cell = (i: number) =>
@@ -23,6 +26,14 @@ export default function MoveList({ moves, ply, onSelect }: Props) {
           }}
         >
           {moves[i].san}
+          {labels?.[i] && LABELS[labels[i]] && (
+            <span
+              title={LABELS[labels[i]].title}
+              style={{ color: LABELS[labels[i]].color, marginLeft: 2 }}
+            >
+              {LABELS[labels[i]].symbol}
+            </span>
+          )}
         </button>
       </td>
     ) : (

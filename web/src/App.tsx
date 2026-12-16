@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { fetchHealth } from "./api";
 import { useAuth } from "./auth";
 import ReviewScreen from "./review/ReviewScreen";
+import GameReview from "./screens/GameReview";
 import Import from "./screens/Import";
 import Library from "./screens/Library";
 import Login from "./screens/Login";
 
-/** Hash routes keep the app a plain static site on Pages: #/library, #/import, #/local,
+/** Hash routes keep the app a plain static site on Pages: #/library, #/import, #/game/ID, #/local,
  *  and #/register?token=... for invite links. */
 function useRoute(): { path: string; params: URLSearchParams } {
   const read = () => {
@@ -46,6 +47,8 @@ export default function App() {
       />
     );
   } else if (path === "/import") body = <Import />;
+  else if (/^\/game\/\d+$/.test(path))
+    body = <GameReview gameId={Number(path.split("/")[2])} />;
   else body = <Library />;
 
   return (
