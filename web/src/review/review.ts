@@ -79,12 +79,11 @@ export function nextKeyMoment(
   return found ?? ply;
 }
 
-/** The engine's better line as SAN, empty when the played move was best. Never throws. */
-export function bestMoveSan(m: ReviewMove): string[] {
-  if (m.classification === "best" || m.best_pv.length === 0) return [];
-  const chess = new Chess(m.fen_before);
+/** A line of UCI moves played out from `fen` as SAN; stops at an illegal move, never throws. */
+export function uciLineToSan(fen: string, moves: string[]): string[] {
+  const chess = new Chess(fen);
   const out: string[] = [];
-  for (const uci of m.best_pv) {
+  for (const uci of moves) {
     try {
       out.push(
         chess.move({
@@ -98,6 +97,12 @@ export function bestMoveSan(m: ReviewMove): string[] {
     }
   }
   return out;
+}
+
+/** The engine's better line as SAN, empty when the played move was best. */
+export function bestMoveSan(m: ReviewMove): string[] {
+  if (m.classification === "best" || m.best_pv.length === 0) return [];
+  return uciLineToSan(m.fen_before, m.best_pv);
 }
 
 /** A badge drawn in the top-right corner of a 100x100 square (chessground `customSvg`). */

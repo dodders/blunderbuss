@@ -4,14 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Board from "./Board";
 import { loadGame, type LoadedGame } from "./game";
 import MoveList from "./MoveList";
-import { actionForKey, step } from "./navigation";
-
-function isTyping(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
-  );
-}
+import { actionForKey, isTyping, step } from "./navigation";
 
 function Player({ name, elo }: { name: string; elo?: string }) {
   return (

@@ -1,4 +1,4 @@
-import { actionForKey, step } from "./navigation";
+import { actionForKey, isTyping, step } from "./navigation";
 
 describe("step", () => {
   it("moves one ply and clamps at both ends", () => {
@@ -32,5 +32,26 @@ describe("actionForKey", () => {
   it("ignores other keys and shifted arrows (key moments come in a later phase)", () => {
     expect(actionForKey("x", { shift: false })).toBeNull();
     expect(actionForKey("ArrowRight", { shift: true })).toBeNull();
+  });
+});
+
+describe("isTyping", () => {
+  const el = (html: string) => {
+    document.body.innerHTML = html;
+    return document.body.firstElementChild;
+  };
+  it("is true for text fields, text areas and selects", () => {
+    expect(isTyping(el('<input type="text">'))).toBe(true);
+    expect(isTyping(el("<input>"))).toBe(true);
+    expect(isTyping(el('<input type="password">'))).toBe(true);
+    expect(isTyping(el("<textarea></textarea>"))).toBe(true);
+    expect(isTyping(el("<select></select>"))).toBe(true);
+  });
+  it("is false for checkboxes, buttons and the page, so arrows still step the board", () => {
+    expect(isTyping(el('<input type="checkbox">'))).toBe(false);
+    expect(isTyping(el('<input type="radio">'))).toBe(false);
+    expect(isTyping(el("<button></button>"))).toBe(false);
+    expect(isTyping(document.body)).toBe(false);
+    expect(isTyping(null)).toBe(false);
   });
 });
