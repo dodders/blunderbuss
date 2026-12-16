@@ -24,10 +24,11 @@ Copies `deploy/.env.example` to `deploy/.env` on first run, starts the API, Post
 Docker Compose (migrations run on start), and the web app with Vite on http://localhost:5173.
 API: http://localhost:8000/health.
 
-First user: invites are owner-only, so create the owner from the server container or a venv:
+First user: invites are owner-only, so create the owner once the backend is running (it prompts
+for a password of at least 10 characters):
 
 ```
-OWNER_PASSWORD=... python -m app.cli create-owner you@example.com
+scripts/create-owner.sh you@example.com
 ```
 
 ## Layout
