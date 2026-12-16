@@ -4,7 +4,11 @@ import { beforeEach, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ set: vi.fn(), destroy: vi.fn() }));
 vi.mock("chessground", () => ({
-  Chessground: vi.fn(() => ({ set: api.set, destroy: api.destroy })),
+  Chessground: vi.fn(() => ({
+    set: api.set,
+    destroy: api.destroy,
+    setAutoShapes: vi.fn(),
+  })),
 }));
 
 import ReviewScreen from "./ReviewScreen";

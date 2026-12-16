@@ -41,9 +41,11 @@ export default function Library() {
             <tr key={g.id}>
               <td>{g.played_at ?? ""}</td>
               <td>
-                {g.white}
-                {g.white_elo ? ` (${g.white_elo})` : ""} vs {g.black}
-                {g.black_elo ? ` (${g.black_elo})` : ""}
+                <a href={`#/game/${g.id}`}>
+                  {g.white}
+                  {g.white_elo ? ` (${g.white_elo})` : ""} vs {g.black}
+                  {g.black_elo ? ` (${g.black_elo})` : ""}
+                </a>
               </td>
               <td>{g.result}</td>
               <td>{g.opening ?? g.eco ?? ""}</td>
