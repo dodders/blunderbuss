@@ -169,6 +169,7 @@ export const startReview = (
 
 export interface JobState {
   status: "queued" | "running" | "done" | "failed";
+  summary?: string;
   ply?: number;
   total?: number;
   error?: string;
@@ -191,3 +192,56 @@ export function followJob(
   source.onerror = () => source.close(); // the status poll still notices a finished review
   return () => source.close();
 }
+
+export interface Preferences {
+  default_preset: "quick" | "standard" | "deep";
+  auto_review: "off" | "new";
+  board_theme: string;
+  piece_set: string;
+  sound: boolean;
+  show_arrows: boolean;
+  show_badges: boolean;
+}
+
+export interface LinkedAccount {
+  provider: "lichess" | "chesscom";
+  username: string;
+  has_token: boolean;
+  auto_sync: boolean;
+  last_synced_at: string | null;
+}
+
+export interface SettingsData {
+  preferences: Preferences;
+  accounts: { lichess: LinkedAccount | null; chesscom: LinkedAccount | null };
+}
+
+export const getSettings = () => request<SettingsData>("GET", "/settings");
+
+export const savePreferences = (preferences: Partial<Preferences>) =>
+  request<SettingsData>("PUT", "/settings", { preferences });
+
+export const linkAccount = (
+  provider: string,
+  body: { username: string; api_token?: string; auto_sync: boolean },
+) => request<LinkedAccount>("PUT", `/settings/accounts/${provider}`, body);
+
+export const unlinkAccount = (provider: string) =>
+  request<void>("DELETE", `/settings/accounts/${provider}`);
+
+export const syncAccount = (provider: string) =>
+  request<{ job_id: string }>("POST", `/sync/${provider}`);
+
+export const createShare = (gameId: number) =>
+  request<{ token: string; path: string }>("POST", `/games/${gameId}/share`);
+
+export const revokeShare = (gameId: number) =>
+  request<void>("DELETE", `/games/${gameId}/share`);
+
+export interface SharedReview {
+  game: { white: string; black: string; pgn: string };
+  review: Review;
+}
+
+export const getShared = (token: string) =>
+  request<SharedReview>("GET", `/shared/${encodeURIComponent(token)}`);

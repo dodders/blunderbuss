@@ -8,8 +8,10 @@ import GameReview from "./screens/GameReview";
 import Import from "./screens/Import";
 import Library from "./screens/Library";
 import Login from "./screens/Login";
+import Settings from "./screens/Settings";
+import SharedReview from "./screens/SharedReview";
 
-/** Hash routes keep the app a plain static site on Pages: #/library, #/import, #/game/ID, #/local,
+/** Hash routes keep the app a plain static site on Pages: #/library, #/import, #/game/ID, #/settings, #/shared/TOKEN (public), #/local,
  *  and #/register?token=... for invite links. */
 function useRoute(): { path: string; params: URLSearchParams } {
   const read = () => {
@@ -39,6 +41,8 @@ export default function App() {
   let body;
   if (auth.loading) body = <p>Loading…</p>;
   else if (path === "/local") body = <ReviewScreen />;
+  else if (path.startsWith("/shared/"))
+    body = <SharedReview token={path.slice(8)} />;
   else if (!auth.user) {
     body = (
       <Login
@@ -47,6 +51,7 @@ export default function App() {
       />
     );
   } else if (path === "/import") body = <Import />;
+  else if (path === "/settings") body = <Settings />;
   else if (/^\/game\/\d+$/.test(path))
     body = <GameReview gameId={Number(path.split("/")[2])} />;
   else body = <Library />;
@@ -75,6 +80,7 @@ export default function App() {
             <nav style={{ display: "flex", gap: "1rem" }}>
               <a href="#/library">Library</a>
               <a href="#/import">Import</a>
+              <a href="#/settings">Settings</a>
               <a href="#/local">Board</a>
               <button onClick={() => void auth.signOut()}>
                 Sign out ({auth.user.email})
