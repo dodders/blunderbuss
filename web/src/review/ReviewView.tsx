@@ -35,12 +35,15 @@ export default function ReviewView({
   pgn,
   prefs = { show_arrows: true, show_badges: true },
   children,
+  renderNotes,
 }: {
   title: string;
   review: Review;
   pgn: string;
   prefs?: ViewPrefs;
   children?: React.ReactNode;
+  /** Notes editor for the current move (owner view only). */
+  renderNotes?: (ply: number) => React.ReactNode;
 }) {
   const loaded = useMemo(() => {
     const r = loadGame(pgn);
@@ -180,6 +183,7 @@ export default function ReviewView({
               </p>
             )}
           </div>
+          {ply > 0 && renderNotes?.(ply)}
           <div style={{ maxHeight: 360, overflowY: "auto" }}>
             <MoveList
               moves={loaded.moves}
