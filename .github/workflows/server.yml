@@ -19,7 +19,17 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: server/pyproject.toml
-      - run: sudo apt-get update && sudo apt-get install -y stockfish
+      # Same pinned release as server/Dockerfile (the tag and checksum are read from it)
+      - name: Install pinned Stockfish
+        working-directory: .
+        run: |
+          tag=$(sed -n 's/^ARG STOCKFISH_TAG=//p' server/Dockerfile)
+          sha=$(sed -n 's/^ARG STOCKFISH_SHA256=//p' server/Dockerfile)
+          curl -fsSL -o sf.tar.gz "https://github.com/official-stockfish/Stockfish/releases/download/${tag}/stockfish-linux-x86-64-universal.tar.gz"
+          echo "${sha}  sf.tar.gz" | sha256sum -c -
+          sudo tar -xzf sf.tar.gz -C /usr/local/bin --strip-components=1 stockfish/stockfish-linux-x86-64-universal
+          sudo mv /usr/local/bin/stockfish-linux-x86-64-universal /usr/local/bin/stockfish
+          stockfish compiler | grep -i architecture
       - run: pip install -e '.[dev]'
       - run: ruff check .
       - run: ruff format --check .
