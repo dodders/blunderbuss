@@ -27,7 +27,7 @@ backgrounded, `scripts/stop.sh` stops Vite and the containers (`--down` also rem
 containers; data volumes are kept either way).
 
 First user: invites are owner-only, so create the owner once the backend is running (it prompts
-for a password of at least 10 characters):
+for a password):
 
 ```
 scripts/create-owner.sh you@example.com
