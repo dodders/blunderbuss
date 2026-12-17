@@ -8,7 +8,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
-      ENGINE_THREADS: ${ENGINE_THREADS:-2}
+      ENGINE_THREADS: ${ENGINE_THREADS:-3}
       ENGINE_HASH_MB: ${ENGINE_HASH_MB:-256}
       ENGINE_MULTIPV: ${ENGINE_MULTIPV:-3}
       ENGINE_MOVE_TIME_S: ${ENGINE_MOVE_TIME_S:-5}
@@ -23,7 +23,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "${API_CPUS:-2}"
+          cpus: "${API_CPUS:-3}"
           memory: ${API_MEMORY:-1g}
     depends_on:
       postgres: { condition: service_healthy }

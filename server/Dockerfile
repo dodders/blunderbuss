@@ -1,8 +1,16 @@
 FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
-RUN apt-get update && apt-get install -y --no-install-recommends stockfish \
-    && rm -rf /var/lib/apt/lists/*
-ENV PATH="/usr/games:${PATH}"
+# Official Stockfish release, pinned by tag and checksum. The "universal" binary picks the fastest
+# code path for the CPU at start-up (AVX-VNNI/BMI2/AVX2/...). Bump the tag and checksum together.
+ARG STOCKFISH_TAG=sf_19
+ARG STOCKFISH_SHA256=9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f
+ADD --checksum=sha256:${STOCKFISH_SHA256} \
+    https://github.com/official-stockfish/Stockfish/releases/download/${STOCKFISH_TAG}/stockfish-linux-x86-64-universal.tar.gz \
+    /tmp/stockfish.tar.gz
+RUN tar -xzf /tmp/stockfish.tar.gz -C /usr/local/bin --strip-components=1 \
+        stockfish/stockfish-linux-x86-64-universal \
+    && mv /usr/local/bin/stockfish-linux-x86-64-universal /usr/local/bin/stockfish \
+    && rm /tmp/stockfish.tar.gz
 WORKDIR /srv
 COPY pyproject.toml ./
 COPY app ./app
