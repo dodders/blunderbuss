@@ -14,9 +14,12 @@ export default function Settings() {
   const p = settings.data.preferences;
 
   return (
-    <section style={{ display: "grid", gap: "1rem", maxWidth: 480 }}>
-      <h2>Settings</h2>
-      <fieldset style={{ display: "grid", gap: "0.5rem" }}>
+    <section className="stack" style={{ maxWidth: 520 }}>
+      <div className="hero">
+        <span className="eyebrow">Preferences</span>
+        <h2>Settings</h2>
+      </div>
+      <fieldset>
         <legend>Analysis</legend>
         <label>
           Default analysis preset

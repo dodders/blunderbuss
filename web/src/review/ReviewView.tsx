@@ -103,44 +103,44 @@ export default function ReviewView({
   const whitePct = whiteWinPct(current);
   const line = move ? bestMoveSan(move) : [];
 
+  const mark = move ? LABELS[move.classification] : undefined;
+  const nextKey = nextKeyMoment(ply, review.key_moments, 1);
+
   return (
-    <section style={{ display: "grid", gap: "1rem" }}>
-      <h2>{title}</h2>
-      {children}
-      <p>
-        Accuracy: White {review.accuracy_white?.toFixed(0) ?? "?"}, Black{" "}
-        {review.accuracy_black?.toFixed(0) ?? "?"}. Key moments:{" "}
-        {review.key_moments.length}.{" "}
-        <button
-          onClick={() => setPly(nextKeyMoment(ply, review.key_moments, 1))}
-          disabled={nextKeyMoment(ply, review.key_moments, 1) === ply}
-        >
+    <section className="stack">
+      <div className="review-head">
+        <h2>{title}</h2>
+        {children}
+        <button onClick={() => setPly(nextKey)} disabled={nextKey === ply}>
           Next key moment
         </button>
-      </p>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "1.5rem",
-          alignItems: "flex-start",
-        }}
-      >
-        <div style={{ display: "flex", gap: "0.5rem" }}>
+      </div>
+      <div className="stats">
+        <div className="stat white">
+          <span>White accuracy</span>
+          <strong>{review.accuracy_white?.toFixed(0) ?? "?"}</strong>
+        </div>
+        <div className="stat black">
+          <span>Black accuracy</span>
+          <strong>{review.accuracy_black?.toFixed(0) ?? "?"}</strong>
+        </div>
+        <div className="stat">
+          <span>Key moments</span>
+          <strong>{review.key_moments.length}</strong>
+        </div>
+      </div>
+      <div className="review-grid">
+        <div className="board-wrap">
           <div
             role="meter"
             aria-label="Evaluation"
             aria-valuenow={Math.round(whitePct)}
             aria-valuetext={evalText(current)}
             title={evalText(current)}
-            style={{
-              width: 18,
-              background: "#222",
-              display: "flex",
-              flexDirection: flipped ? "column" : "column-reverse",
-            }}
+            className="evalbar"
+            style={{ flexDirection: flipped ? "column" : "column-reverse" }}
           >
-            <div style={{ height: `${whitePct}%`, background: "#eee" }} />
+            <div style={{ height: `${whitePct}%` }} />
           </div>
           <Board
             fen={loaded.fens[ply]}
@@ -152,30 +152,39 @@ export default function ReviewView({
             }
           />
         </div>
-        <div style={{ display: "grid", gap: "0.75rem", maxWidth: 360 }}>
-          <div aria-live="polite" data-testid="move-card">
+        <div className="side">
+          <div
+            aria-live="polite"
+            data-testid="move-card"
+            className="move-card"
+            style={{ "--mark": mark?.color } as React.CSSProperties}
+          >
             {move ? (
               <>
-                <strong style={{ color: LABELS[move.classification]?.color }}>
-                  {LABELS[move.classification]?.symbol} {move.san}:{" "}
-                  {LABELS[move.classification]?.title}
-                </strong>
+                <div className="move-title">
+                  <span className="badge">{mark?.symbol}</span>
+                  <span>
+                    {move.san}: {mark?.title}
+                  </span>
+                </div>
                 <p>{move.explanation}</p>
-                <p>
+                <p className="muted">
                   Eval {evalText(move.eval_before)} →{" "}
                   {evalText(move.eval_after)}
                 </p>
-                {line.length > 0 && <p>Better line: {line.join(" ")}</p>}
+                {line.length > 0 && (
+                  <p className="line">Better line: {line.join(" ")}</p>
+                )}
               </>
             ) : (
-              <p>
+              <p className="muted">
                 Step through the game with the arrow keys. Shift + arrows jump
                 between key moments.
               </p>
             )}
           </div>
           <AnalysisPanel fen={loaded.fens[ply]} />
-          <div style={{ maxHeight: 360, overflowY: "auto" }}>
+          <div className="moves">
             <MoveList
               moves={loaded.moves}
               ply={ply}
@@ -185,7 +194,9 @@ export default function ReviewView({
           </div>
         </div>
       </div>
-      <EvalGraph moves={review.moves} ply={ply} onSelect={setPly} />
+      <div className="graph">
+        <EvalGraph moves={review.moves} ply={ply} onSelect={setPly} />
+      </div>
     </section>
   );
 }

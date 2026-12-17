@@ -35,6 +35,7 @@ export default function App() {
   const auth = useAuth();
   const { path, params } = useRoute();
 
+  const isAnalyze = path !== "/settings" && path !== "/local";
   let body;
   if (auth.loading) body = <p>Loading…</p>;
   else if (path === "/local") body = <ReviewScreen />;
@@ -51,35 +52,41 @@ export default function App() {
   return (
     <>
       {health.isError && (
-        <div
-          role="alert"
-          style={{
-            background: "#b91c1c",
-            color: "white",
-            padding: "0.5rem 1rem",
-          }}
-        >
+        <div role="alert" className="banner">
           Analysis server offline. Importing and analysing games is paused.
         </div>
       )}
-      <main style={{ padding: "1rem", fontFamily: "system-ui, sans-serif" }}>
-        <header
-          style={{ display: "flex", gap: "1rem", alignItems: "baseline" }}
-        >
-          <h1 style={{ marginRight: "auto" }}>Blunderbuss</h1>
-          {auth.user && (
-            <nav style={{ display: "flex", gap: "1rem" }}>
-              <a href="#/analyze">Analyse</a>
-              <a href="#/settings">Settings</a>
-              <a href="#/local">Board</a>
-              <button onClick={() => void auth.signOut()}>
-                Sign out ({auth.user.email})
-              </button>
-            </nav>
-          )}
-        </header>
-        {body}
-      </main>
+      <header className="topbar">
+        <h1 className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            ♞
+          </span>
+          Blunderbuss
+        </h1>
+        {auth.user && (
+          <nav className="nav">
+            <a href="#/analyze" aria-current={isAnalyze ? "page" : undefined}>
+              Analyse
+            </a>
+            <a
+              href="#/settings"
+              aria-current={path === "/settings" ? "page" : undefined}
+            >
+              Settings
+            </a>
+            <a
+              href="#/local"
+              aria-current={path === "/local" ? "page" : undefined}
+            >
+              Board
+            </a>
+            <button onClick={() => void auth.signOut()}>
+              Sign out ({auth.user.email})
+            </button>
+          </nav>
+        )}
+      </header>
+      <main className="page">{body}</main>
     </>
   );
 }

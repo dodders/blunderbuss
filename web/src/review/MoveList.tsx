@@ -20,16 +20,16 @@ export default function MoveList({ moves, ply, onSelect, labels }: Props) {
           type="button"
           aria-current={ply === i + 1 ? "step" : undefined}
           onClick={() => onSelect(i + 1)}
-          style={{
-            fontWeight: ply === i + 1 ? 700 : 400,
-            background: ply === i + 1 ? "#dbeafe" : "none",
-          }}
         >
           {moves[i].san}
           {labels?.[i] && LABELS[labels[i]] && (
             <span
               title={LABELS[labels[i]].title}
-              style={{ color: LABELS[labels[i]].color, marginLeft: 2 }}
+              style={{
+                color: LABELS[labels[i]].color,
+                marginLeft: 4,
+                fontWeight: 800,
+              }}
             >
               {LABELS[labels[i]].symbol}
             </span>
@@ -40,7 +40,7 @@ export default function MoveList({ moves, ply, onSelect, labels }: Props) {
       <td />
     );
   return (
-    <table aria-label="Moves">
+    <table aria-label="Moves" className="movelist">
       <tbody>
         {rows.map((i) => (
           <tr key={i}>

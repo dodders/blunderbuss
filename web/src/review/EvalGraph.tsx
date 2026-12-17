@@ -26,12 +26,8 @@ export default function EvalGraph({
       role="img"
       aria-label="Evaluation graph"
       viewBox={`0 0 ${W} ${H}`}
-      style={{
-        width: "100%",
-        maxWidth: 600,
-        background: "#2b2b2b",
-        cursor: "pointer",
-      }}
+      preserveAspectRatio="none"
+      style={{ background: "#1b2330" }}
       onClick={(e) => {
         const box = e.currentTarget.getBoundingClientRect();
         const p = Math.round(((e.clientX - box.left) / box.width) * n);
@@ -39,7 +35,8 @@ export default function EvalGraph({
       }}
     >
       <polygon
-        fill="#eee"
+        fill="#e8edf5"
+        fillOpacity={0.92}
         points={`0,${H} ${points.map((p) => `${x(p.ply)},${y(p.pct)}`).join(" ")} ${W},${H}`}
       />
       <line
@@ -47,7 +44,7 @@ export default function EvalGraph({
         x2={W}
         y1={H / 2}
         y2={H / 2}
-        stroke="#888"
+        stroke="#5b6b85"
         strokeDasharray="3 3"
       />
       {moves
@@ -58,7 +55,9 @@ export default function EvalGraph({
             data-testid="graph-marker"
             cx={x(m.ply)}
             cy={y(whiteWinPct(m.eval_after))}
-            r={4}
+            r={4.5}
+            stroke="#0d1117"
+            strokeWidth={1.5}
             fill={LABELS[m.classification].color}
           />
         ))}
@@ -67,7 +66,7 @@ export default function EvalGraph({
         x2={x(ply)}
         y1={0}
         y2={H}
-        stroke="#3b82f6"
+        stroke="#34d399"
         strokeWidth={2}
       />
     </svg>

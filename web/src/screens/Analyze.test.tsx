@@ -160,9 +160,12 @@ describe("Analyze", () => {
     expect(body.preset).toBe("quick"); // from the user's settings
     const req = calls.find((c) => c.key === "POST /analysis")!.init!;
     expect((req.headers as Record<string, string>)["X-CSRF-Token"]).toBe("tok");
-    expect(
-      screen.getByText(/Accuracy: White 91, Black 80/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("White accuracy").nextSibling).toHaveTextContent(
+      "91",
+    );
+    expect(screen.getByText("Black accuracy").nextSibling).toHaveTextContent(
+      "80",
+    );
   });
 
   it("lists a Chess.com user's games the same way", async () => {

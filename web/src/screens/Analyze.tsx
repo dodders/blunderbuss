@@ -50,9 +50,16 @@ function ProviderImport({
         e.preventDefault();
         list.mutate();
       }}
-      style={{ display: "grid", gap: "0.5rem" }}
+      className="card"
     >
-      <h3>{name}</h3>
+      <h3>
+        <span
+          className="dot"
+          style={{ background: provider === "lichess" ? "#f1f5f9" : "#81b64c" }}
+        />
+        {name}
+      </h3>
+      <p className="muted">Last 20 games of any {name} player.</p>
       <label>
         {name} username
         <input value={username} onChange={(e) => setUsername(e.target.value)} />
@@ -80,11 +87,11 @@ function Picker({
         e.preventDefault();
         if (chosen !== null) onAnalyse(games[chosen]);
       }}
-      style={{ display: "grid", gap: "0.5rem" }}
+      className="card"
     >
       <h3>Choose a game to analyse</h3>
       {games.length === 0 && <p>No games found.</p>}
-      <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+      <ul className="picker">
         {games.map((g, i) => (
           <li key={`${g.source_game_id ?? "pgn"}-${i}`}>
             <label>
@@ -94,9 +101,12 @@ function Picker({
                 checked={chosen === i}
                 onChange={() => setChosen(i)}
               />{" "}
-              {label(g)} · {g.result} · {g.played_at ?? "no date"} ·{" "}
-              {g.opening ?? "unknown opening"} · {Math.ceil(g.ply_count / 2)}{" "}
-              moves
+              <strong>{label(g)}</strong> · {g.result}
+              <br />
+              <small>
+                {g.played_at ?? "no date"} · {g.opening ?? "unknown opening"} ·{" "}
+                {Math.ceil(g.ply_count / 2)} moves
+              </small>
             </label>
           </li>
         ))}
@@ -120,16 +130,21 @@ export default function Analyze() {
   const [text, setText] = useState("");
   const [choices, setChoices] = useState<ImportedGames | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  const [pct, setPct] = useState<number | null>(null);
   const [done, setDone] = useState<Done | null>(null);
 
   const analyse = useMutation({
     mutationFn: (game: ImportedGame) => {
       setDone(null);
       setProgress("Starting analysis…");
+      setPct(null);
       return analyseGame(
         game.pgn,
         settings.data?.preferences.default_preset ?? "standard",
-        (ply, total) => setProgress(`Analysing: position ${ply} of ${total}`),
+        (ply, total) => {
+          setProgress(`Analysing: position ${ply} of ${total}`);
+          setPct(Math.round((ply / total) * 100));
+        },
       ).then((review) => ({ game, review }));
     },
     onSuccess: (result) => {
@@ -152,70 +167,85 @@ export default function Analyze() {
 
   if (done) {
     const parsed = loadGame(done.game.pgn);
-    return (
-      <section style={{ display: "grid", gap: "0.75rem" }}>
-        <button onClick={() => setDone(null)} style={{ justifySelf: "start" }}>
-          Analyse another game
-        </button>
-        {parsed.ok && (
-          <ReviewView
-            title={label(done.game)}
-            review={done.review}
-            pgn={done.game.pgn}
-            prefs={settings.data?.preferences}
-            key={settings.data ? "p" : "d"}
-          />
-        )}
-      </section>
-    );
+    return parsed.ok ? (
+      <ReviewView
+        title={label(done.game)}
+        review={done.review}
+        pgn={done.game.pgn}
+        prefs={settings.data?.preferences}
+        key={settings.data ? "p" : "d"}
+      >
+        <button onClick={() => setDone(null)}>Analyse another game</button>
+      </ReviewView>
+    ) : null;
   }
 
   return (
-    <section style={{ display: "grid", gap: "1rem", maxWidth: 640 }}>
-      <h2>Analyse a game</h2>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          paste.mutate(text);
-        }}
-        style={{ display: "grid", gap: "0.5rem" }}
-      >
-        <label>
-          Paste PGN
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={6}
-            style={{ display: "block", width: "100%" }}
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={!text.trim() || paste.isPending || busy}
-        >
-          Analyse pasted PGN
-        </button>
-      </form>
-      <label>
-        Or upload a .pgn file
-        <input
-          type="file"
-          accept=".pgn,text/plain"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) upload.mutate(file);
+    <section className="stack">
+      <div className="hero">
+        <span className="eyebrow">Game review</span>
+        <h2>Analyse a game</h2>
+        <p className="lede">
+          Bring one game: paste a PGN, upload a file, or pull a player&apos;s
+          last 20 from Lichess or Chess.com. Stockfish finds your blunders,
+          misses and the better lines. Nothing is saved.
+        </p>
+      </div>
+      <div className="sources">
+        <form
+          className="card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            paste.mutate(text);
           }}
-        />
-      </label>
-      <ProviderImport provider="lichess" onGames={setChoices} />
-      <ProviderImport provider="chesscom" onGames={setChoices} />
+        >
+          <h3>
+            <span className="dot" style={{ background: "#34d399" }} />
+            PGN
+          </h3>
+          <label>
+            Paste PGN
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={6}
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={!text.trim() || paste.isPending || busy}
+          >
+            Analyse pasted PGN
+          </button>
+          <label>
+            Or upload a .pgn file
+            <input
+              type="file"
+              accept=".pgn,text/plain"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) upload.mutate(file);
+              }}
+            />
+          </label>
+        </form>
+        <ProviderImport provider="lichess" onGames={setChoices} />
+        <ProviderImport provider="chesscom" onGames={setChoices} />
+      </div>
       {choices && <Picker games={choices.games} onAnalyse={analyse.mutate} />}
       {choices && choices.errors.length > 0 && (
         <div role="status">
           {choices.errors.length} game(s) could not be read.
         </div>
       )}
-      {progress && <p role="status">{progress}</p>}
+      {progress && (
+        <div className="card progress">
+          <p role="status">{progress}</p>
+          <div className={`bar${pct === null ? " indeterminate" : ""}`}>
+            <span style={pct === null ? undefined : { width: `${pct}%` }} />
+          </div>
+        </div>
+      )}
       {error && <div role="alert">{error.message}</div>}
     </section>
   );

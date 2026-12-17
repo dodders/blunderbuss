@@ -25,7 +25,7 @@ export default function Login({
           ? await register(inviteToken, email, password)
           : await login(email, password),
       );
-      if (inviteToken) window.location.hash = "#/library";
+      if (inviteToken) window.location.hash = "#/analyze";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -34,37 +34,41 @@ export default function Login({
   };
 
   return (
-    <form
-      onSubmit={submit}
-      style={{ display: "grid", gap: "0.5rem", maxWidth: 320 }}
-    >
-      <h2>{inviteToken ? "Create your account" : "Sign in"}</h2>
-      <label>
-        Email
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          autoComplete="username"
-          required
-          style={{ display: "block", width: "100%" }}
-        />
-      </label>
-      <label>
-        Password
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete={inviteToken ? "new-password" : "current-password"}
-          required
-          style={{ display: "block", width: "100%" }}
-        />
-      </label>
-      {error && <div role="alert">{error}</div>}
-      <button type="submit" disabled={busy}>
-        {inviteToken ? "Create account" : "Sign in"}
-      </button>
-    </form>
+    <div className="auth">
+      <div className="hero">
+        <span className="eyebrow">Self-hosted game review</span>
+        <h2>{inviteToken ? "Create your account" : "Sign in"}</h2>
+        <p className="lede">
+          Find the moments that decided your game. Stockfish on your own server,
+          nothing stored.
+        </p>
+      </div>
+      <form onSubmit={submit} className="card">
+        <label>
+          Email
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            required
+          />
+        </label>
+        <label>
+          Password
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete={inviteToken ? "new-password" : "current-password"}
+            required
+          />
+        </label>
+        {error && <div role="alert">{error}</div>}
+        <button type="submit" disabled={busy}>
+          {inviteToken ? "Create account" : "Sign in"}
+        </button>
+      </form>
+    </div>
   );
 }
