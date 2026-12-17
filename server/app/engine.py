@@ -1,7 +1,9 @@
 """Stockfish over UCI (python-chess) plus a position cache. Not pure: needs the binary."""
 
+import asyncio
 import shutil
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -128,3 +130,45 @@ def cached_analyser(
         return result
 
     return analyse
+
+
+class EngineHost:
+    """One Stockfish process, started on first use and shared by every request. Analyses run one
+    at a time (`session` holds a lock), so extra requests wait their turn."""
+
+    def __init__(
+        self,
+        factory: async_sessionmaker[AsyncSession],
+        threads: int = 1,
+        hash_mb: int = 256,
+    ) -> None:
+        self._cache = DbCache(factory)
+        self._threads = threads
+        self._hash_mb = hash_mb
+        self._engine: StockfishEngine | None = None
+        self._lock = asyncio.Lock()
+
+    @property
+    def busy(self) -> bool:
+        return self._lock.locked()
+
+    @asynccontextmanager
+    async def session(self, preset: str) -> AsyncIterator[tuple[Analyser, str]]:
+        async with self._lock:
+            if self._engine is None:
+                self._engine = await StockfishEngine.start(
+                    threads=self._threads, hash_mb=self._hash_mb
+                )
+            engine = self._engine
+            try:
+                yield cached_analyser(engine, self._cache, PRESET_DEPTH[preset]), engine.version
+            except asyncio.CancelledError:
+                # A cancelled search leaves the engine mid-command; start fresh next time.
+                self._engine = None
+                await engine.close()
+                raise
+
+    async def close(self) -> None:
+        if self._engine is not None:
+            await self._engine.close()
+            self._engine = None

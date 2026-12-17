@@ -9,7 +9,6 @@ from sqlalchemy.pool import StaticPool
 from app.config import Settings
 from app.db import Base
 from app.main import create_app
-from app.queue import MemoryQueue
 from app.users import create_user
 
 PASSWORD = "correct horse battery"
@@ -19,7 +18,6 @@ PASSWORD = "correct horse battery"
 class Env:
     client: TestClient
     engine: AsyncEngine
-    queue: MemoryQueue
 
     def seed(self, email: str, role: str = "player", password: str = PASSWORD) -> None:
         factory = async_sessionmaker(self.engine, expire_on_commit=False)
@@ -53,10 +51,8 @@ def make_env(settings: Settings) -> Iterator[Callable[[], Env]]:
         async def ok() -> bool:
             return True
 
-        queue = MemoryQueue()
         app = create_app(
-            queue=queue,
-            checks={"postgres": ok, "redis": ok},
+            checks={"postgres": ok},
             settings=settings,
             session_factory=async_sessionmaker(engine, expire_on_commit=False),
         )
@@ -69,7 +65,7 @@ def make_env(settings: Settings) -> Iterator[Callable[[], Env]]:
                 await conn.run_sync(Base.metadata.create_all)
 
         client.portal.call(create)  # type: ignore[union-attr]
-        return Env(client, engine, queue)
+        return Env(client, engine)
 
     yield make
     for c in clients:

@@ -78,17 +78,12 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the sign-in form without a session, then the library after login", async () => {
+  it("shows the sign-in form without a session, then the analyse screen after login", async () => {
     const calls = stubApi({
       "GET /health": json(200, {}),
       "GET /me": json(401, { detail: "Not signed in" }),
       "POST /auth/login": json(200, USER),
-      "GET /games?page=1": json(200, {
-        items: [],
-        total: 0,
-        page: 1,
-        page_size: 50,
-      }),
+      "GET /settings": json(200, { preferences: { default_preset: "quick" } }),
     });
     renderApp();
     await userEvent.type(
@@ -100,7 +95,9 @@ describe("App", () => {
       "correct horse battery",
     );
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByText(/no games yet/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Analyse a game" }),
+    ).toBeInTheDocument();
     const login = calls.find((c) => c.key === "POST /auth/login")!;
     expect(JSON.parse(login.init!.body as string)).toEqual({
       email: "p@example.com",
@@ -133,12 +130,7 @@ describe("App", () => {
       "GET /health": json(200, {}),
       "GET /me": json(401, {}),
       "POST /auth/register": json(201, USER),
-      "GET /games?page=1": json(200, {
-        items: [],
-        total: 0,
-        page: 1,
-        page_size: 50,
-      }),
+      "GET /settings": json(200, { preferences: { default_preset: "quick" } }),
     });
     renderApp();
     await userEvent.type(
@@ -152,67 +144,9 @@ describe("App", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Create account" }),
     );
-    await screen.findByText(/no games yet/i);
+    await screen.findByRole("heading", { name: "Analyse a game" });
     const reg = calls.find((c) => c.key === "POST /auth/register")!;
     expect(JSON.parse(reg.init!.body as string).token).toBe("abc123");
-  });
-
-  it("lists the library and sends the CSRF token when importing", async () => {
-    const calls = stubApi({
-      "GET /health": json(200, {}),
-      "GET /me": json(200, USER),
-      "GET /games?page=1": json(200, {
-        items: [
-          {
-            id: 1,
-            source: "lichess",
-            white: "gus",
-            black: "hana",
-            white_elo: 1500,
-            black_elo: 1480,
-            result: "1-0",
-            time_control: null,
-            eco: "C20",
-            opening: "King's Pawn Game",
-            played_at: "2026-11-02",
-            tags: [],
-            review_id: 3,
-            review_status: "done",
-            accuracy_white: 91.2,
-            accuracy_black: 74.8,
-            blunders: 1,
-          },
-        ],
-        total: 1,
-        page: 1,
-        page_size: 50,
-      }),
-      "POST /imports/pgn": json(200, {
-        imported: [2],
-        duplicates: 0,
-        errors: [],
-        summary: "1 imported",
-      }),
-    });
-    renderApp();
-    expect(
-      await screen.findByText(/gus \(1500\) vs hana \(1480\)/),
-    ).toBeInTheDocument();
-    expect(screen.getByText("91 / 75")).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("link", { name: "Import" }));
-    await userEvent.type(
-      await screen.findByLabelText("Paste PGN"),
-      "1. e4 e5 *",
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Import pasted PGN" }),
-    );
-    expect(await screen.findByRole("status")).toHaveTextContent("1 imported");
-    const post = calls.find((c) => c.key === "POST /imports/pgn")!;
-    expect((post.init!.headers as Record<string, string>)["X-CSRF-Token"]).toBe(
-      "tok",
-    );
   });
 
   it("keeps the local board available", async () => {

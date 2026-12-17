@@ -37,7 +37,7 @@ def published_host_ip(port: Any) -> str | None:
 
 
 def test_compose_defines_services() -> None:
-    assert {"api", "postgres", "redis"} <= set(load_services())
+    assert {"api", "postgres"} <= set(load_services())
 
 
 @pytest.mark.parametrize("name", sorted(load_services()))
@@ -54,8 +54,7 @@ def test_no_host_network_mode(name: str) -> None:
 
 def test_data_stores_publish_nothing() -> None:
     services = load_services()
-    for name in ("postgres", "redis"):
-        assert not services[name].get("ports"), f"{name} must not publish ports"
+    assert not services["postgres"].get("ports"), "postgres must not publish ports"
 
 
 def test_cloudflared_is_the_ingress() -> None:

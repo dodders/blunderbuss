@@ -4,16 +4,16 @@ Dec 12, 2026 · @George
 
 ## Overview
 
-A self-hosted web app that imports chess games from a PGN file, Lichess or Chess.com, runs Stockfish on a home Linux server, and gives a Chess.com-style Game Review. Players step through the game move by move. Each move gets a classification, missed tactics and better lines are called out, and every finding is shown both in text and on the board.
+A self-hosted web app that analyses one chess game at a time, taken from a pasted or uploaded PGN, or picked from a Lichess or Chess.com player's last 20 games. It runs Stockfish on a home Linux server and gives a Chess.com-style Game Review. Players step through the game move by move. Each move gets a classification, missed tactics and better lines are called out, and every finding is shown both in text and on the board.
 
-**Problem.** Existing tools either limit full reviews to paid tiers or show raw engine lines with little explanation. Neither keeps your games and reviews in one library you own.
+**Problem.** Existing tools either limit full reviews to paid tiers or show raw engine lines with little explanation. Neither runs on a server you own, with no limits.
 
 **Goals**
 
-- Import any game in under 30 seconds from PGN, a game URL or a username.
+- Get any game into analysis in under 30 seconds from a PGN or a username.
 - Produce a full review: per-move classification, accuracy per side, key moments, missed tactics and the better line.
 - Explain each important move in plain text and draw it on the board (highlights, arrows, badges).
-- Keep users' games, reviews and notes on the home server, with unlimited reviews.
+- Run unlimited reviews on the home server and keep nothing: games and reviews are never stored.
 
 **Non-goals (v1)**
 
@@ -21,6 +21,7 @@ A self-hosted web app that imports chess games from a PGN file, Lichess or Chess
 - Native mobile apps (the web app must still work on a phone).
 - A large opening database or opening explorer.
 - Open public sign-up at internet scale.
+- Storing games or reviews: no library, tags, notes, share links, nightly sync or review history. A review lives in the browser until the page is closed.
 - LLM-written explanations (may be added later).
 
 **Success metrics**
@@ -30,75 +31,52 @@ A self-hosted web app that imports chess games from a PGN file, Lichess or Chess
 | Full review of a 40-move game, standard preset | under 90 s, with live progress |
 | Step to next move (board, text, arrows updated) | under 50 ms |
 | Classification agreement with a hand-labelled reference set of 20 games | 80% of moves in the same category |
-| Re-review of a game with cached positions | under 10 s |
+| Re-analysis of a game with cached positions | under 10 s |
 
 ## Users and use cases
 
-The primary user is the owner, an improving club player. Use is invite-only: the owner plus a small number of friends or club mates, each with a private library.
+The primary user is the owner, an improving club player. Use is invite-only: the owner plus a small number of friends or club mates, each with their own login.
 
 | Persona | Needs |
 | --- | --- |
-| Owner (admin) | Review every game, run deep analysis, manage invites and server settings |
-| Invited player | Import their own games, review them, save notes, share a review link |
-| Link viewer (no account) | Open a shared review read-only |
+| Owner (admin) | Analyse any game, run deep analysis, manage invites and server settings |
+| Invited player | Pick one of their recent games (or paste a PGN) and analyse it |
 
 **User stories**
 
 1. As a player, I paste a PGN or drop a .pgn file and land on the review screen for that game.
-2. As a player, I enter my Lichess or Chess.com username and import my recent games in one click.
-3. As a player, I paste a Lichess or Chess.com game URL and get that single game.
-4. As a player, I step through moves with the arrow keys and see each move's classification on the board and in text.
-5. As a player, I jump straight to the key moments: blunders, mistakes and missed wins.
-6. As a player, on a mistake I see the better move as an arrow and can play through the better line.
-7. As a player, I see which tactic I missed (for example, a fork or mate in 3) and why it worked.
-8. As a player, I try moves of my own on the board and get a live evaluation.
-9. As a player, I find past games by opponent, opening, result or date, and add tags and notes.
-10. As a player, I share a read-only link to a review.
+2. As a player, I enter my Lichess or Chess.com username, click "Import…", see my last 20 games and pick one to analyse.
+3. As a player, I step through moves with the arrow keys and see each move's classification on the board and in text.
+4. As a player, I jump straight to the key moments: blunders, mistakes and missed wins.
+5. As a player, on a mistake I see the better move as an arrow and can play through the better line.
+6. As a player, I see which tactic I missed (for example, a fork or mate in 3) and why it worked.
+7. As a player, I try moves of my own on the board and get a live evaluation.
 
 ## Game import
 
-Games arrive three ways: PGN, Lichess and Chess.com. Every import ends in the same place, a normalised game record with its PGN, and opens the review screen. All fetching from Lichess and Chess.com runs on the backend, so the browser never calls third-party APIs.
+The site analyses one game at a time and stores none of them. A game arrives three ways: PGN, Lichess or Chess.com. Every route ends the same way: the browser holds the PGN of one chosen game and sends it for analysis. All fetching from Lichess and Chess.com runs on the backend, so the browser never calls third-party APIs. Lichess and Chess.com games are only ever imported through this manual flow: there is no linked account, background sync or scheduled import.
 
 **PGN**
 
-- Upload a .pgn file (drag and drop or file picker), up to 5 MB and 200 games per file. A multi-game file opens a picker.
-- Paste PGN text into a text box.
+- Upload a .pgn file (file picker), up to 5 MB and 200 games per file, or paste PGN text into a text box.
+- A single game goes straight to analysis. A multi-game file opens a picker, as the provider lists do.
 - Keep headers (players, ratings, event, date, time control, ECO), comments, clock times and variations from the source.
 - Support a custom start position through the FEN/SetUp headers.
-- On a parse error, show the line and move that failed and import the games that parsed.
+- On a parse error, show the line and move that failed and list the games that parsed.
 
-**Lichess**
+**Lichess and Chess.com**
 
-| Input | Behaviour |
-| --- | --- |
-| Game URL or 8-character game ID | Fetch that game's PGN with the single-game export endpoint |
-| Username | Fetch recent games with the user games export, filtered by date range, count (default 20, max 200), speed and rated/casual |
-| Linked account | Incremental sync: only games since the last sync |
+1. The user types a username and clicks "Import…".
+2. The server fetches that player's last 20 games and returns them with their PGN. Nothing is saved.
+3. The browser lists them (players, ratings, result, date, opening, length) and the user selects one game.
+4. "Analyse selected game" sends that game's PGN for analysis.
 
-- Request NDJSON with the PGN included, plus clock data and any existing Lichess evaluations. Existing evals can seed the review but never replace our own analysis.
-- Optional personal API token per user, stored encrypted, for private games and higher limits.
-- Make one request at a time per user and back off after a 429 response.
+- Lichess: the user games export (`/api/games/user/{username}`, NDJSON, `max=20`) with clocks, any existing Lichess evaluations and the opening name. Existing evals never replace our own analysis.
+- Chess.com: list monthly archives with `/pub/player/{username}/games/archives`, then fetch the newest months with `/pub/player/{username}/games/{YYYY}/{MM}` until 20 games are found. Send a descriptive User-Agent with a contact address. Make requests serially, never in parallel, and use ETag / If-None-Match so unchanged months return 304.
+- One provider request at a time per user. Handle 404, 410 and 429 responses explicitly in the UI.
+- Public games only: there is no API token and no private-game access.
 
-**Chess.com**
-
-| Input | Behaviour |
-| --- | --- |
-| Username | List monthly archives with `/pub/player/{username}/games/archives`, then fetch the newest months with `/pub/player/{username}/games/{YYYY}/{MM}` until the requested count is reached |
-| Game URL | Read the game ID and month from the URL, fetch that month's archive and match on the game URL |
-| Linked account | Incremental sync: re-fetch the current month and any months after the last sync |
-
-- The PubAPI has no single-game endpoint, so URL import always goes through the monthly archive.
-- Send a descriptive User-Agent with a contact address, as Chess.com asks of API clients.
-- Make requests serially, never in parallel. Use ETag / If-None-Match so unchanged months return 304.
-- Handle 404, 410 and 429 responses explicitly in the UI, with a retry for 429.
-
-**Sync and de-duplication**
-
-- Users can link one Lichess and one Chess.com username in settings. Sync runs on demand and, if enabled, nightly.
-- A game's identity is source + source game ID. PGN uploads use a hash of the normalised move list plus players and date. Duplicates are skipped and reported ("12 imported, 3 already in your library").
-- Imported games can be queued for automatic review (setting: off / new games only / all).
-
-Sources: [Lichess API docs](https://lichess.org/api) (endpoint names to be confirmed against the current OpenAPI spec), [Chess.com Published-Data API](https://www.chess.com/news/view/published-data-api), [Chess.com PubAPI help article](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it).
+Sources: [Lichess API docs](https://lichess.org/api), [Chess.com Published-Data API](https://www.chess.com/news/view/published-data-api), [Chess.com PubAPI help article](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it).
 
 ## Game review screen
 
@@ -107,7 +85,7 @@ The review screen is the product. It pairs a board with a text panel so that eve
 **Layout (desktop)**
 
 - Left: the board, with a vertical eval bar beside it and player names, ratings and clocks above and below.
-- Right: a tabbed panel. *Review* holds the summary, the current move's explanation and the annotated move list. *Analysis* holds engine lines for free exploration. *Notes* holds the user's comments.
+- Right: a tabbed panel. *Review* holds the summary, the current move's explanation and the annotated move list. *Analysis* holds engine lines for free exploration.
 - Below the board: the eval graph across the whole game, with markers for blunders, mistakes and misses. Clicking a point jumps to that move.
 - On mobile: board on top, eval graph and current-move card under it, move list in a drawer.
 
@@ -162,9 +140,9 @@ Each move is judged by how much of the mover's winning chances it gave away, not
 
 **Engine setup**
 
-- Latest stable Stockfish (NNUE), version pinned in the worker's Docker image and stored with every analysis.
+- Latest stable Stockfish (NNUE), version pinned in the API's Docker image and stored with every analysis.
 - Presets: *Quick* (depth 14), *Standard* (depth 18, default), *Deep* (depth 22). Each position runs MultiPV 3 so the second-best move is known.
-- Threads and hash are set per worker from config (for example 4 threads, 256 MB hash). Workers run one game at a time each.
+- Threads and hash are set from config (for example 4 threads, 256 MB hash). The API runs one game at a time.
 - A position cache keyed by FEN + engine version + depth + MultiPV makes repeated openings and re-reviews near-instant.
 
 **Pipeline per game**
@@ -175,7 +153,7 @@ Each move is judged by how much of the mover's winning chances it gave away, not
 4. Classify the move (table below), then apply the special-case rules.
 5. Detect tactics on the best line and the punishing line (motif tagger, below).
 6. Generate the text explanation from these facts.
-7. Compute per-side accuracy and key moments, save everything, and notify the client.
+7. Compute per-side accuracy and key moments and send the finished review to the client. Nothing is saved.
 
 **From evaluation to win probability and accuracy**
 
@@ -233,39 +211,28 @@ Thresholds approximate Chess.com's published expected-points bands and are edita
 
 - Variations the user plays on the board are evaluated by Stockfish compiled to WebAssembly in the browser (MultiPV 3, searching until the user moves on). Exploration costs the server nothing and keeps working when the server is offline.
 - Multi-threaded WASM needs SharedArrayBuffer, so Pages serves the app with cross-origin isolation headers (Cross-Origin-Opener-Policy: same-origin, Cross-Origin-Embedder-Policy: require-corp) from a `_headers` file. Without them the engine falls back to one thread.
-- Full game reviews stay on the server. The result is saved and visible on every device, one pinned engine version keeps classifications consistent, the position cache is shared, and phones are spared a long CPU-heavy job.
-- If the server is offline, the browser can run a Quick review of the open game, shown but not saved (stretch).
+- Full game reviews stay on the server. One pinned engine version keeps classifications consistent, the position cache is shared, and phones are spared a long CPU-heavy job.
+- If the server is offline, the browser can run a Quick review of the open game (stretch).
 
-## Accounts, library and settings
+## Accounts and settings
 
-Each user has a private library of games and reviews on the home server. Accounts are invite-only, created from an invite link the owner generates.
+Accounts are invite-only, created from an invite link the owner generates. The server keeps accounts and preferences only: no games, reviews, notes, tags or linked usernames.
 
 **Accounts**
 
 - Email + password login (argon2id hashes), with a session in an HttpOnly, Secure cookie. Password reset by email.
 - Optional "Sign in with Lichess" (Lichess OAuth) as a later addition.
-- Roles: *owner* (manage invites, engine settings, worker count, see job queue) and *player*.
-- Users can export all their data (PGN + review JSON) and delete their account and data.
-
-**Library**
-
-- Table of games: date, players and ratings, result, time control, opening, source, accuracy, number of blunders, review status.
-- Filters: source, colour played, result, time control, opening/ECO, opponent, date range, "has blunders", tag.
-- Search by opponent name or opening name.
-- Tags and collections (for example "Club league 2027"), plus a free-text note per game and per move.
-- Bulk actions: review selected, tag, delete.
-- Share link: a random read-only URL for one review, revocable.
+- Roles: *owner* (manage invites, engine settings) and *player*.
+- Users can delete their account.
 
 **Settings**
 
-- Linked usernames for Lichess and Chess.com, nightly sync on/off, auto-review on import.
 - Default analysis preset, board theme, piece set, sound, arrow and badge visibility.
 - Classification thresholds (advanced, owner can set the site default).
-- Lichess API token (optional, stored encrypted).
 
 ## System architecture
 
-The frontend is a static build on Cloudflare Pages. Everything stateful runs in Docker Compose on the home server, reached only through a Cloudflare Tunnel.
+The frontend is a static build on Cloudflare Pages. The backend runs in Docker Compose on the home server, reached only through a Cloudflare Tunnel. There is no job queue and no game storage: an analysis is one streaming HTTP request that runs Stockfish inside the API process.
 
 &#91;embedded content: system architecture · Cloudflare and home server\]
 
@@ -276,24 +243,22 @@ The browser loads the app from Pages and calls the API on its own subdomain. Clo
 | Service | Role | Instances |
 | --- | --- | --- |
 | cloudflared | Tunnel connector to Cloudflare | 1 |
-| api | FastAPI app: auth, imports, library, review results, SSE | 1 |
-| worker | Runs review jobs with Stockfish | N, set from CPU cores ÷ threads per worker |
-| redis | Job queue and progress pub/sub, AOF persistence | 1 |
-| postgres | Users, games, reviews, position cache, on an SSD volume | 1 |
+| api | FastAPI app: auth, game lists from Lichess and Chess.com, and the Stockfish analysis (one game at a time, CPU and memory limited) | 1 |
+| postgres | Users, invites, sessions, settings and the position cache, on an SSD volume | 1 |
 | backup | Nightly `pg_dump` and off-site copy | 1 (scheduled) |
 
-**Review request flow**
+**Analysis request flow**
 
-1. The client calls `POST /games/{id}/reviews`. The API creates a review row (status queued), enqueues a job and returns 202 with the job ID.
-2. The client opens `GET /jobs/{id}/events` (SSE).
-3. A worker takes the job, evaluates positions and publishes progress to Redis. The API relays it to the SSE stream.
-4. The worker writes the per-move results and marks the review done. The client loads `GET /reviews/{id}` and renders it.
+1. The user picks one game. The client calls `POST /analysis` with the game's PGN and a preset.
+2. The API validates the PGN (exactly one game) and answers with an SSE stream.
+3. The API takes the engine lock (analyses run one at a time; others wait), evaluates positions and streams progress ("position 34 of 82").
+4. The last event carries the finished review. The client renders it. Nothing is written except new entries in the position cache.
 
-SSE responses send a heartbeat every 20 seconds so Cloudflare's proxy does not close an idle stream.
+Progress events arrive after every position, well inside Cloudflare's idle timeout. If the client disconnects, the engine work is cancelled.
 
 ## API and data model
 
-The backend exposes a JSON REST API under `/api/v1`, plus Server-Sent Events for analysis progress. Long work (imports, reviews) returns 202 with a job ID; the client follows progress over SSE.
+The backend exposes a JSON REST API under `/api/v1`, plus one Server-Sent Events response for analysis progress.
 
 **Endpoints**
 
@@ -301,19 +266,12 @@ The backend exposes a JSON REST API under `/api/v1`, plus Server-Sent Events for
 | --- | --- |
 | `POST /auth/login`, `POST /auth/logout`, `GET /me` | Session login, logout, current user |
 | `POST /auth/register` | Register with an invite token |
-| `POST /imports/pgn` | Upload a file (multipart) or paste text; returns created game IDs |
-| `POST /imports/lichess` | Body: game URL or username + filters; returns job ID |
-| `POST /imports/chesscom` | Body: game URL or username + filters; returns job ID |
-| `GET /games` | Library list with filters, sort and paging |
-| `GET /games/{id}` | Game with PGN, headers and latest review summary |
-| `PATCH /games/{id}`, `DELETE /games/{id}` | Tags, notes, collection; delete |
-| `POST /games/{id}/reviews` | Start a review with a preset; returns job ID |
-| `GET /reviews/{id}` | Full review: per-move results, accuracy, key moments |
-| `GET /jobs/{id}/events` | SSE stream: queued, progress (ply n of m), done, failed |
-| `POST /engine/eval` | Server eval for a FEN, used only when the browser engine is unavailable; rate-limited per user |
-| `POST /games/{id}/share`, `GET /shared/{token}` | Create or revoke a share link; public read-only review |
-| `GET /settings`, `PUT /settings` | User settings and linked accounts |
-| `GET /health` | Liveness and engine/worker status for the frontend banner |
+| `POST /imports/pgn` | Upload a file (multipart) or paste text; returns the games it contains (with PGN), stores nothing |
+| `POST /imports/lichess` | Body: `{username}`; returns that user's last 20 games with PGN |
+| `POST /imports/chesscom` | Body: `{username}`; returns that user's last 20 games with PGN |
+| `POST /analysis` | Body: `{pgn, preset}` (exactly one game); SSE stream of progress, then the review |
+| `GET /settings`, `PUT /settings` | User preferences |
+| `GET /health` | Liveness for the frontend banner |
 
 An OpenAPI spec is generated from the backend code and used to generate the frontend's typed client.
 
@@ -324,15 +282,10 @@ An OpenAPI spec is generated from the backend code and used to generate the fron
 | users | id, email, password\_hash, role, created\_at |
 | invites | token, created\_by, expires\_at, used\_by |
 | sessions | id, user\_id, expires\_at, user\_agent |
-| linked\_accounts | user\_id, provider (lichess / chesscom), username, api\_token\_enc, last\_synced\_at, auto\_sync |
-| games | id, user\_id, source, source\_game\_id, pgn, white, black, white\_elo, black\_elo, result, time\_control, eco, opening, played\_at, dedupe\_hash, tags\[\], note |
-| reviews | id, game\_id, engine\_version, preset, status, accuracy\_white, accuracy\_black, thresholds\_json, created\_at |
-| review\_moves | review\_id, ply, san, uci, fen\_before, eval\_before, eval\_after, best\_uci, best\_pv\[\], threat\_pv\[\], win\_loss, classification, motifs\[\], explanation |
-| move\_notes | game\_id, ply, user\_id, text |
+| user\_settings | user\_id, preferences JSON |
 | position\_cache | fen, engine\_version, depth, multipv, lines\_json, created\_at (primary key on the first four) |
-| share\_links | token, review\_id, created\_by, revoked\_at |
 
-The job queue and progress events live in Redis, not Postgres. Evaluations are stored as centipawns or mate-in-N, always from White's point of view, and converted for display.
+Evaluations are stored as centipawns or mate-in-N, always from White's point of view, and converted for display. The review itself (per-move results, accuracy, key moments) exists only in the API response.
 
 ## Non-functional requirements
 
@@ -344,31 +297,31 @@ The server sits on a home network, so security and graceful degradation matter m
 | --- | --- |
 | First load of the SPA (Pages, cached assets) | under 2 s on broadband |
 | Move step (board, badge, arrows, text) | under 50 ms, all data already loaded |
-| Standard review, 40-move game | under 90 s with 1 worker |
+| Standard review, 40-move game | under 90 s |
 | Live eval for a new position | first line under 1 s |
-| Concurrent reviews | one per worker; extra jobs queue with a visible position |
+| Concurrent reviews | one at a time; extra requests wait for the engine and show "queued" |
 
 **Security**
 
 - No inbound ports open on the home router. All traffic reaches the server through a Cloudflare Tunnel (outbound connection from `cloudflared`).
 - Serve the frontend on a custom domain (for example `chess.dodders.org`) and the API on `api.chess.dodders.org`. Same-site cookies (SameSite=Lax) then work without third-party cookie issues.
 - CORS allows only the Pages domain and its preview domains. CSRF token on state-changing requests.
-- Rate limits on login, imports and live eval. Cloudflare WAF rules in front.
+- Rate limits on login, imports and analysis. Cloudflare WAF rules in front.
 - Validate PGN size and content before parsing. The engine only ever receives FENs and UCI moves the backend generated.
-- Worker containers have no internet access and run with CPU and memory limits, so a large queue cannot starve the rest of the server.
+- The API container runs Stockfish with CPU and memory limits and one analysis at a time, so a burst of requests cannot starve the rest of the server. Postgres sits on an internal network with no internet access.
 - Lichess tokens encrypted at rest; secrets in environment files kept out of Git.
 
 **Reliability and operations**
 
-- The frontend works when the server is down: it shows an "analysis server offline" banner from `/health`, and shared reviews and already-loaded games still render.
-- Jobs survive restarts: queued jobs persist in Redis with AOF, and interrupted reviews resume from the position cache.
+- The frontend shows an "analysis server offline" banner from `/health`; a review already on screen keeps working.
+- An analysis interrupted by a restart is simply run again; the position cache makes the retry fast.
 - Nightly `pg_dump` to a separate disk plus an off-site copy; restore tested once per quarter.
-- Structured JSON logs; a simple metrics page for the owner (queue length, review times, cache hit rate).
+- Structured JSON logs; a simple metrics page for the owner (review times, cache hit rate).
 
 **Privacy**
 
-- Games and reviews are private to their owner unless shared by link.
-- Only public game data is fetched from Lichess and Chess.com, plus private Lichess games when a user adds their own token.
+- Games and reviews are never stored, so there is nothing to leak or share.
+- Only public game data is fetched from Lichess and Chess.com.
 
 ## Repositories, tech stack and delivery
 
@@ -377,7 +330,7 @@ One GitHub repository, `dodders/blunderbuss`, holds both halves in separate fold
 ```
 blunderbuss/
 ├── web/                 # Vite + React SPA → Cloudflare Pages
-├── server/              # FastAPI app, analysis worker, Dockerfiles, migrations
+├── server/              # FastAPI app (with the Stockfish analysis), Dockerfile, migrations
 ├── fixtures/            # shared PGNs, test positions, reference set
 ├── deploy/              # docker-compose.yml, cloudflared config
 └── .github/workflows/   # web.yml, server.yml (path-filtered)
@@ -400,8 +353,7 @@ One repo keeps API and UI changes in a single PR and keeps the generated API cli
 | API | Python, FastAPI | Same language as python-chess; OpenAPI out of the box |
 | Chess logic on server | python-chess | PGN parsing, UCI engine control, attack maps for the motif tagger |
 | Engine | Stockfish, pinned version (server); Stockfish WASM (browser) | Strongest open engine, UCI |
-| Queue | Redis + a Python job library (arq or RQ) | Simple, persistent, pub/sub for progress |
-| Database | Postgres, migrations with Alembic | Relational library data plus JSON columns |
+| Database | Postgres, migrations with Alembic | Accounts, settings and the position cache |
 | Ingress | Cloudflare Tunnel (`cloudflared` container) | No open ports, TLS at the edge |
 
 **CI checks**
@@ -433,10 +385,10 @@ Each phase ends at its gate. Phase 2's gate is the classification agreement targ
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | Classifications differ from Chess.com's | Users distrust the review | Hand-labelled reference set, tunable thresholds, CI regression test |
-| Home server or ISP outage | Imports and new reviews stop | Offline banner; cached reviews still render; optional WASM engine fallback |
+| Home server or ISP outage | Imports and analysis stop | Offline banner; optional WASM engine fallback |
 | Chess.com or Lichess API changes or rate limiting | Imports fail | Adapters isolated per provider, serial requests, clear errors, PGN upload always works |
-| Long queues when several users import many games | Slow reviews | Auto-review off by default for bulk imports, queue position shown, more workers via config |
-| Exposing a home machine to the internet | Security incident | Tunnel only, no open ports, WAF, rate limits, isolated worker containers, updates via Dependabot |
+| Several users analysing at once | Requests wait for the engine lock | A "queued" state is shown; raise engine threads or the CPU limit via config |
+| Exposing a home machine to the internet | Security incident | Tunnel only, no open ports, WAF, rate limits, CPU and memory limits on the API container, updates via Dependabot |
 | GPL obligations from Stockfish and chess libraries | Licence conflict | Decide licences up front (below) |
 | Template explanations feel repetitive | Lower engagement | Varied templates per motif; an LLM rewrite can be added later |
 
@@ -444,10 +396,11 @@ Each phase ends at its gate. Phase 2's gate is the classification agreement targ
 
 | Question | Decision |
 | --- | --- |
-| Who can use it | Invite-only, fewer than 5 users at launch; 1–2 analysis workers are enough |
+| Who can use it | Invite-only, fewer than 5 users at launch; one analysis at a time is enough |
 | Backend language | Python (FastAPI) |
 | Licence | One repo, dodders/blunderbuss (web/ and server/ folders), GPL-3.0; chessground for the board |
-| Where analysis runs | Full reviews on the server; live exploration in the browser (Stockfish WASM) |
+| Where analysis runs | Full reviews on the server, inside the API process; live exploration in the browser (Stockfish WASM) |
+| Storage | None for games or reviews: one game is analysed at a time. No Redis queue, no nightly sync, no library |
 | LLM explanations | Out of scope for v1; may be added later |
 | Domains | `chess.dodders.org` (Pages), `api.chess.dodders.org` (API through the tunnel) |
 

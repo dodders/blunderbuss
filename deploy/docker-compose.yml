@@ -4,56 +4,23 @@ services:
     build: ../server
     environment:
       DATABASE_URL: postgresql+asyncpg://blunderbuss:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/blunderbuss
-      REDIS_URL: redis://redis:6379/0
       SECRET_KEY: ${SECRET_KEY:?set in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
+      ENGINE_THREADS: ${ENGINE_THREADS:-2}
+      ENGINE_HASH_MB: ${ENGINE_HASH_MB:-256}
     ports:
       - "127.0.0.1:8000:8000"
     networks: [default, backend]
-    depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
-    restart: unless-stopped
-
-  # Runs Stockfish review jobs. Only on the internal network: no internet, no ports.
-  worker:
-    build: ../server
-    command: ["python", "-m", "app.worker"]
-    healthcheck: { disable: true } # the image's check is for the API's HTTP port
-    environment:
-      DATABASE_URL: postgresql+asyncpg://blunderbuss:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/blunderbuss
-      REDIS_URL: redis://redis:6379/0
-      ENGINE_THREADS: ${ENGINE_THREADS:-2}
-      ENGINE_HASH_MB: ${ENGINE_HASH_MB:-256}
-    networks: [backend]
+    # Stockfish runs inside the API process: cap it so a long analysis cannot starve the host.
     deploy:
       resources:
         limits:
-          cpus: "${WORKER_CPUS:-2}"
-          memory: ${WORKER_MEMORY:-1g}
+          cpus: "${API_CPUS:-2}"
+          memory: ${API_MEMORY:-1g}
     depends_on:
       postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
-    restart: unless-stopped
-
-  # Nightly sync of linked Lichess / Chess.com accounts (those with "sync every night" on).
-  # Needs internet like the api, and the data stores like the worker. Runs at SYNC_HOUR_UTC.
-  sync:
-    build: ../server
-    command: ["python", "-m", "app.sync", "--nightly"]
-    healthcheck: { disable: true } # the image's check is for the API's HTTP port
-    environment:
-      DATABASE_URL: postgresql+asyncpg://blunderbuss:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/blunderbuss
-      REDIS_URL: redis://redis:6379/0
-      SECRET_KEY: ${SECRET_KEY:?set in .env}
-      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
-      SYNC_HOUR_UTC: ${SYNC_HOUR_UTC:-3}
-    networks: [default, backend]
-    depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
     restart: unless-stopped
 
   # Outbound-only tunnel to Cloudflare: the only way in from the internet.
@@ -86,22 +53,9 @@ services:
       retries: 10
     restart: unless-stopped
 
-  redis:
-    image: redis:7
-    command: ["redis-server", "--appendonly", "yes"]
-    networks: [backend]
-    volumes:
-      - redisdata:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      retries: 10
-    restart: unless-stopped
-
 networks:
   backend:
     internal: true # no route to the internet
 
 volumes:
   pgdata:
-  redisdata:

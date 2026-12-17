@@ -1,31 +1,30 @@
-"""Imports from Lichess (and later Chess.com). They run in the API process, not the worker:
-the worker has no internet access. Progress and the result are published as job state, so the
-same SSE endpoint as reviews serves them."""
+"""Fetch games to pick from. Nothing is stored: each endpoint parses what it got and returns the
+games (with their PGN) so the browser can send the chosen one to `POST /analysis`.
+
+Lichess and Chess.com calls run in the API process (the only service with internet access).
+"""
 
 import asyncio
 import re
-import uuid
 from collections import defaultdict
-from collections.abc import Callable
 from dataclasses import asdict
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, Request
-from pydantic import BaseModel, Field, model_validator
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
+from starlette.datastructures import UploadFile
 
 from .auth import Authed, require_csrf
-from .chesscom import ChessComClient, parse_game_url
-from .importer import ImportConflict, store_games, summary
-from .lichess import LichessClient, parse_game_ref
-from .models import User
-from .pgn import ParsedGame, parse_pgn
+from .chesscom import ChessComClient
+from .lichess import LichessClient
+from .pgn import MAX_BYTES, ParsedGame, ParseError, PgnLimitError, parse_pgn
 from .provider import ProviderError
-from .queue import JobQueue
 
 router = APIRouter()
+RECENT_GAMES = 20
 _USERNAME = re.compile(r"^[A-Za-z0-9_-]{2,30}$")
+Csrf = Annotated[None, Depends(require_csrf)]
 
 
 def default_chesscom_factory(
@@ -34,163 +33,119 @@ def default_chesscom_factory(
     return ChessComClient(httpx.AsyncClient(timeout=30), contact=contact, cache=cache)
 
 
-def default_lichess_factory(token: str | None) -> LichessClient:
-    return LichessClient(httpx.AsyncClient(timeout=30), token=token)
+def default_lichess_factory() -> LichessClient:
+    return LichessClient(httpx.AsyncClient(timeout=30))
 
 
-class LichessImport(BaseModel):
-    game: str | None = None  # game URL or 8-character id
-    username: str | None = None
-    max: int = Field(default=20, ge=1, le=200)
-    since: int | None = None  # epoch milliseconds
-    until: int | None = None
-    perf_type: str | None = Field(default=None, pattern=r"^[a-z]{3,20}$")
-    rated: bool | None = None
-
-    @model_validator(mode="after")
-    def _one_target(self) -> "LichessImport":
-        if (self.game is None) == (self.username is None):
-            raise ValueError("give either a game URL/id or a username")
-        if self.game is not None and parse_game_ref(self.game) is None:
-            raise ValueError("that is not a Lichess game URL or id")
-        if self.username is not None and not _USERNAME.match(self.username):
-            raise ValueError("invalid Lichess username")
-        return self
+class UsernameIn(BaseModel):
+    username: str
 
 
-async def _run(
-    job_id: str,
-    user_id: int,
-    fetch: Callable[[], Any],
-    source: str,
-    queue: JobQueue,
-    session_factory: async_sessionmaker[AsyncSession],
-    lock: asyncio.Lock,
-) -> None:
-    base = {"user_id": user_id}
+def _game_json(g: ParsedGame, source_game_id: str | None) -> dict[str, Any]:
+    return {
+        "source_game_id": source_game_id,
+        "white": g.white,
+        "black": g.black,
+        "white_elo": g.white_elo,
+        "black_elo": g.black_elo,
+        "result": g.result,
+        "time_control": g.time_control,
+        "opening": g.opening,
+        "played_at": g.played_at.isoformat() if g.played_at else None,
+        "ply_count": g.ply_count,
+        "pgn": g.pgn,
+    }
+
+
+def games_response(fetched: list[tuple[str | None, str]]) -> dict[str, Any]:
+    """Parse (source id, PGN text) pairs into the list the picker shows."""
+    games: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    for number, (source_id, text) in enumerate(fetched, start=1):
+        try:
+            result = parse_pgn(text)
+        except PgnLimitError as e:
+            raise HTTPException(413, str(e)) from None
+        games += [_game_json(g, source_id) for g in result.games]
+        errors += [_error_json(e, source_id) for e in result.errors]
+        if not result.games and not result.errors:
+            errors.append({"game_number": number, "source_game_id": source_id})
+    return {"games": games, "errors": errors}
+
+
+def _error_json(e: ParseError, source_id: str | None) -> dict[str, Any]:
+    return {**asdict(e), "source_game_id": source_id}
+
+
+def _username(body: UsernameIn, site: str) -> str:
+    name = body.username.strip()
+    if not _USERNAME.match(name):
+        raise HTTPException(422, f"Invalid {site} username")
+    return name
+
+
+async def _fetch(request: Request, user_id: int, fetch: Any) -> list[tuple[str | None, str]]:
+    locks: defaultdict[int, asyncio.Lock] = request.app.state.import_locks
     try:
-        async with lock:  # one import at a time per user
-            await queue.set_state(job_id, {**base, "status": "running"})
-            fetched: list[tuple[str, str]] = await fetch()
-            parsed: list[ParsedGame] = []
-            ids: list[str | None] = []
-            errors: list[dict[str, Any]] = []
-            for number, (source_id, text) in enumerate(fetched, start=1):
-                result = parse_pgn(text)
-                for g in result.games:
-                    parsed.append(g)
-                    ids.append(source_id)
-                errors += [{**asdict(e), "source_game_id": source_id} for e in result.errors]
-                if not result.games and not result.errors:
-                    errors.append({"game_number": number, "source_game_id": source_id})
-            async with session_factory() as db:
-                user = await db.get(User, user_id)
-                assert user is not None
-                stored = await store_games(db, user, parsed, source, ids)
-        await queue.set_state(
-            job_id,
-            {
-                **base,
-                "status": "done",
-                "imported": len(stored.new),
-                "duplicates": stored.duplicates,
-                "errors": errors,
-                "summary": summary(len(stored.new), stored.duplicates, len(errors)),
-            },
-        )
+        async with locks[user_id]:  # one provider request at a time per user
+            found: list[tuple[str | None, str]] = await fetch()
+            return found
     except ProviderError as e:
-        await queue.set_state(job_id, {**base, "status": "failed", "error": str(e)})
-    except ImportConflict:
-        await queue.set_state(
-            job_id, {**base, "status": "failed", "error": "Another import was saving; try again"}
-        )
-    except Exception as e:
-        await queue.set_state(job_id, {**base, "status": "failed", "error": f"Import failed: {e}"})
+        raise HTTPException(502, str(e)) from None
 
 
-@router.post("/imports/lichess", status_code=202)
-async def import_lichess(
-    body: LichessImport,
-    request: Request,
-    background: BackgroundTasks,
-    authed: Authed,
-    _: Annotated[None, Depends(require_csrf)],
-) -> dict[str, str]:
-    app = request.app
-    user = authed[0]
-    client: LichessClient = app.state.lichess_factory(None)
+@router.post("/imports/lichess")
+async def recent_lichess(
+    body: UsernameIn, request: Request, authed: Authed, _: Csrf
+) -> dict[str, Any]:
+    username = _username(body, "Lichess")
+    client: LichessClient = request.app.state.lichess_factory()
 
-    async def fetch() -> list[tuple[str, str]]:
-        if body.game is not None:
-            game_id = parse_game_ref(body.game)
-            assert game_id is not None
-            return [(game_id, await client.fetch_game(game_id))]
-        assert body.username is not None
-        found = await client.fetch_user_games(
-            body.username,
-            max_games=body.max,
-            since_ms=body.since,
-            until_ms=body.until,
-            perf_type=body.perf_type,
-            rated=body.rated,
-        )
+    async def fetch() -> list[tuple[str | None, str]]:
+        found = await client.fetch_user_games(username, max_games=RECENT_GAMES)
         return [(g.id, g.pgn) for g in found]
 
-    job_id = uuid.uuid4().hex
-    queue: JobQueue = app.state.queue
-    await queue.set_state(job_id, {"user_id": user.id, "status": "queued"})
-    locks: defaultdict[int, asyncio.Lock] = app.state.import_locks
-    background.add_task(
-        _run, job_id, user.id, fetch, "lichess", queue, app.state.session_factory, locks[user.id]
-    )
-    return {"job_id": job_id}
+    return games_response(await _fetch(request, authed[0].id, fetch))
 
 
-class ChessComImport(BaseModel):
-    username: str
-    game: str | None = None  # game URL; needs the player's username (the PubAPI has no game lookup)
-    month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
-    max: int = Field(default=20, ge=1, le=200)
-    time_class: str | None = Field(default=None, pattern=r"^[a-z]{3,20}$")
-    rated: bool | None = None
+@router.post("/imports/chesscom")
+async def recent_chesscom(
+    body: UsernameIn, request: Request, authed: Authed, _: Csrf
+) -> dict[str, Any]:
+    username = _username(body, "Chess.com")
+    client: ChessComClient = request.app.state.chesscom_factory()
 
-    @model_validator(mode="after")
-    def _check(self) -> "ChessComImport":
-        if not _USERNAME.match(self.username):
-            raise ValueError("invalid Chess.com username")
-        if self.game is not None and parse_game_url(self.game) is None:
-            raise ValueError("that is not a Chess.com game URL")
-        return self
+    async def fetch() -> list[tuple[str | None, str]]:
+        found = await client.fetch_recent(username, RECENT_GAMES)
+        return [(g.id, g.pgn) for g in found]
+
+    return games_response(await _fetch(request, authed[0].id, fetch))
 
 
-@router.post("/imports/chesscom", status_code=202)
-async def import_chesscom(
-    body: ChessComImport,
-    request: Request,
-    background: BackgroundTasks,
-    authed: Authed,
-    _: Annotated[None, Depends(require_csrf)],
-) -> dict[str, str]:
-    app = request.app
-    user = authed[0]
-    client: ChessComClient = app.state.chesscom_factory()
+async def _read_pgn_input(request: Request) -> str:
+    """PGN text from a multipart upload (`file`), a form field (`text`) or JSON `{"text": ...}`."""
+    ctype = request.headers.get("content-type", "")
+    try:
+        if ctype.startswith("application/json"):
+            body: Any = await request.json()
+            text = body.get("text", "") if isinstance(body, dict) else ""
+            return text if isinstance(text, str) else ""
+        form = await request.form(max_part_size=MAX_BYTES + 1)
+    except Exception:
+        raise HTTPException(400, "Send PGN as a file, a `text` field, or JSON") from None
+    upload = form.get("file")
+    if isinstance(upload, UploadFile):
+        data = await upload.read(MAX_BYTES + 1)
+        return data.decode("utf-8", errors="replace")
+    text = form.get("text", "")
+    return text if isinstance(text, str) else ""
 
-    async def fetch() -> list[tuple[str, str]]:
-        if body.game is not None:
-            game_id = parse_game_url(body.game)
-            assert game_id is not None
-            found = await client.find_game(body.username, game_id, body.month)
-            return [(found.id, found.pgn)]
-        recent = await client.fetch_recent(
-            body.username, body.max, time_class=body.time_class, rated=body.rated
-        )
-        return [(g.id, g.pgn) for g in recent]
 
-    job_id = uuid.uuid4().hex
-    queue: JobQueue = app.state.queue
-    await queue.set_state(job_id, {"user_id": user.id, "status": "queued"})
-    locks: defaultdict[int, asyncio.Lock] = app.state.import_locks
-    background.add_task(
-        _run, job_id, user.id, fetch, "chesscom", queue, app.state.session_factory, locks[user.id]
-    )
-    return {"job_id": job_id}
+@router.post("/imports/pgn")
+async def parse_pasted_pgn(request: Request, authed: Authed, _: Csrf) -> dict[str, Any]:
+    text = (await _read_pgn_input(request)).lstrip("﻿")
+    result = games_response([(None, text)])
+    if not result["games"]:
+        message = "No PGN games found" if not result["errors"] else "No games could be read"
+        raise HTTPException(400, {"message": message, "errors": result["errors"]})
+    return result

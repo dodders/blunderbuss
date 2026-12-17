@@ -27,11 +27,10 @@ def test_migrations_match_models(tmp_path: Path) -> None:
         "users",
         "invites",
         "sessions",
-        "games",
-        "reviews",
-        "review_moves",
+        "user_settings",
         "position_cache",
     } <= names
+    assert not {"games", "reviews", "review_moves", "share_links", "move_notes"} & names
 
     engine = create_engine(f"sqlite:///{db}")
     with engine.connect() as conn:
