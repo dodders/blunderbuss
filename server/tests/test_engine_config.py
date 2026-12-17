@@ -9,7 +9,7 @@ from app.engine import StockfishEngine, find_stockfish
 
 def test_defaults() -> None:
     s = Settings(_env_file=None)  # type: ignore[call-arg]
-    assert s.engine_threads == 2
+    assert s.engine_threads == 3
     assert s.default_preset == "quick"
     assert 0 < s.engine_move_time_s <= 10
     assert list(s.preset_depths().values()) == [14, 18, 22]

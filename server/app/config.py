@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     # Stockfish. Depth per preset, MultiPV lines per position, and a cap on the time spent on
     # one position (seconds, 0 = no cap; whichever of depth or time hits first ends the search).
     # A position stopped by the cap is still cached under the preset's depth.
-    engine_threads: int = 2
+    engine_threads: int = 3
     engine_hash_mb: int = 256
     engine_multipv: int = Field(default=3, ge=1, le=5)
     engine_move_time_s: float = Field(default=5.0, ge=0)

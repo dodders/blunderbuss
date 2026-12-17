@@ -33,7 +33,7 @@ async def test_reports_a_version_and_three_ranked_legal_lines(engine) -> None:  
 
 async def test_scores_are_from_whites_point_of_view(engine) -> None:  # type: ignore[no-untyped-def]
     # Black to move and a queen up: the score must still be negative (bad for White)
-    result = await engine.analyse("4k3/8/8/8/8/8/8/q3K3 b - - 0 1", DEPTH, multipv=1)
+    result = await engine.analyse("4k3/8/8/8/8/8/q7/4K3 b - - 0 1", DEPTH, multipv=1)
     assert result.lines[0].score.cp is not None and result.lines[0].score.cp < -500
 
 
