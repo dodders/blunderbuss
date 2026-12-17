@@ -189,7 +189,7 @@ async def create_invite(
 class RegisterIn(BaseModel):
     token: str = Field(max_length=256)
     email: EmailStr
-    password: str = Field(min_length=10, max_length=1024)
+    password: str = Field(min_length=1, max_length=1024)
 
 
 @router.post("/auth/register", status_code=201)

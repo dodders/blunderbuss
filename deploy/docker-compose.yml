@@ -21,6 +21,7 @@ services:
   worker:
     build: ../server
     command: ["python", "-m", "app.worker"]
+    healthcheck: { disable: true } # the image's check is for the API's HTTP port
     environment:
       DATABASE_URL: postgresql+asyncpg://blunderbuss:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/blunderbuss
       REDIS_URL: redis://redis:6379/0
@@ -42,6 +43,7 @@ services:
   sync:
     build: ../server
     command: ["python", "-m", "app.sync", "--nightly"]
+    healthcheck: { disable: true } # the image's check is for the API's HTTP port
     environment:
       DATABASE_URL: postgresql+asyncpg://blunderbuss:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/blunderbuss
       REDIS_URL: redis://redis:6379/0

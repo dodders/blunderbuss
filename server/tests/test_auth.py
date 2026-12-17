@@ -134,9 +134,9 @@ def test_invalid_or_expired_invite_rejected(env: Env) -> None:
     assert register(env, token).status_code == 400
 
 
-def test_register_rejects_weak_password_and_duplicate_email(env: Env) -> None:
+def test_register_rejects_empty_password_and_duplicate_email(env: Env) -> None:
     token = invite(env)
-    assert register(env, token, password="short").status_code == 422
+    assert register(env, token, password="").status_code == 422
     assert register(env, token, email="owner@example.com").status_code == 400
     # the failed attempts did not burn the invite
     assert register(env, token).status_code == 201

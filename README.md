@@ -22,12 +22,15 @@ scripts/dev.sh
 
 Copies `deploy/.env.example` to `deploy/.env` on first run, starts the API, Postgres and Redis in
 Docker Compose (migrations run on start), and the web app with Vite on http://localhost:5173.
-API: http://localhost:8000/health.
+API: http://localhost:8000/health. Ctrl+C stops both. If the terminal was lost or the script was
+backgrounded, `scripts/stop.sh` stops Vite and the containers (`--down` also removes the
+containers; data volumes are kept either way).
 
-First user: invites are owner-only, so create the owner from the server container or a venv:
+First user: invites are owner-only, so create the owner once the backend is running (it prompts
+for a password):
 
 ```
-OWNER_PASSWORD=... python -m app.cli create-owner you@example.com
+scripts/create-owner.sh you@example.com
 ```
 
 ## Layout

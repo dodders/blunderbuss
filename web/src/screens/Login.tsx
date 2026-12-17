@@ -57,7 +57,6 @@ export default function Login({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete={inviteToken ? "new-password" : "current-password"}
-          minLength={inviteToken ? 10 : undefined}
           required
           style={{ display: "block", width: "100%" }}
         />
