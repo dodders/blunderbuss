@@ -140,7 +140,7 @@ export default function Analyze() {
       setPct(null);
       return analyseGame(
         game.pgn,
-        settings.data?.preferences.default_preset ?? "standard",
+        settings.data?.preferences.default_preset ?? "quick",
         (ply, total) => {
           setProgress(`Analysing: position ${ply} of ${total}`);
           setPct(Math.round((ply / total) * 100));

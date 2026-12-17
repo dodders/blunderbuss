@@ -48,6 +48,10 @@ scripts/create-owner.sh you@example.com
 | `SECRET_KEY` | Signs CSRF tokens (required; `openssl rand -hex 32`) |
 | `COOKIE_SECURE` | `false` for local http dev, `true` in production |
 | `ENGINE_THREADS`, `ENGINE_HASH_MB` | Stockfish threads (default 2) and hash size (default 256 MB) |
+| `ENGINE_MOVE_TIME_S` | Max seconds on one position (default 5; `0` = no cap). Whichever of depth or time hits first ends the search |
+| `ENGINE_DEPTH_QUICK` / `_STANDARD` / `_DEEP` | Search depth per preset (defaults 14 / 18 / 22) |
+| `ENGINE_MULTIPV` | Lines per position (default 3; 1 loses Great labels and weakens Miss detection) |
+| `DEFAULT_PRESET` | `quick` (default), `standard` or `deep`: used when a request or a user's preferences name no preset |
 | `API_CPUS`, `API_MEMORY` | Compose limits for the API container, which runs Stockfish (defaults 2 and 1g) |
 | `CONTACT_EMAIL` | Optional. Put in the Chess.com User-Agent, which that API asks clients to do |
 | `CORS_ORIGINS` | JSON list of allowed web origins (default `["http://localhost:5173"]`) |

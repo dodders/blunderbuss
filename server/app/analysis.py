@@ -28,7 +28,7 @@ KEY_LABELS = ("blunder", "mistake", "miss")
 
 class AnalysisIn(BaseModel):
     pgn: str = Field(max_length=MAX_BYTES)
-    preset: Literal["quick", "standard", "deep"] = "standard"
+    preset: Literal["quick", "standard", "deep"] | None = None  # None: the server default
 
 
 def review_payload(result: ReviewResult, preset: str, engine_version: str) -> dict[str, Any]:
@@ -106,7 +106,9 @@ async def analyse_game(
         raise HTTPException(422, "Send exactly one game to analyse")
     host: EngineHost = request.app.state.engine_host
     return StreamingResponse(
-        analysis_stream(host, parsed.games[0].pgn, body.preset),
+        analysis_stream(
+            host, parsed.games[0].pgn, body.preset or request.app.state.settings.default_preset
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
