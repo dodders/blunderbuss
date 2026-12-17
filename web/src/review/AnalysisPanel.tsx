@@ -17,7 +17,7 @@ export default function AnalysisPanel({ fen }: { fen: string }) {
   }, [on, fen]);
 
   return (
-    <div>
+    <div className="card" style={{ padding: "0.9rem 1.1rem" }}>
       <label>
         <input
           type="checkbox"
@@ -30,10 +30,7 @@ export default function AnalysisPanel({ fen }: { fen: string }) {
         Analyse this position
       </label>
       {on && (
-        <ol
-          aria-label="Engine lines"
-          style={{ paddingLeft: "1.25rem", margin: "0.25rem 0" }}
-        >
+        <ol aria-label="Engine lines" className="engine-lines">
           {lines.length === 0 && (
             <li style={{ listStyle: "none" }}>Thinking…</li>
           )}

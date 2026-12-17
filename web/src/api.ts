@@ -18,38 +18,24 @@ export interface User {
   csrf_token: string;
 }
 
-export interface GameSummary {
-  id: number;
-  source: string;
+/** A game offered for analysis: from a pasted or uploaded PGN, or a Lichess / Chess.com list. */
+export interface ImportedGame {
+  source_game_id: string | null;
   white: string;
   black: string;
   white_elo: number | null;
   black_elo: number | null;
   result: string;
   time_control: string | null;
-  eco: string | null;
   opening: string | null;
   played_at: string | null;
-  tags: string[];
-  review_id: number | null;
-  review_status: string | null;
-  accuracy_white: number | null;
-  accuracy_black: number | null;
-  blunders: number | null;
+  ply_count: number;
+  pgn: string;
 }
 
-export interface GameList {
-  items: GameSummary[];
-  total: number;
-  page: number;
-  page_size: number;
-}
-
-export interface PgnImportResult {
-  imported: number[];
-  duplicates: number;
+export interface ImportedGames {
+  games: ImportedGame[];
   errors: unknown[];
-  summary: string;
 }
 
 let csrf = "";
@@ -134,99 +120,87 @@ export const register = async (
 
 export const logout = () => request<void>("POST", "/auth/logout");
 
-export interface GameFilters {
-  q?: string;
-  source?: string;
-  result?: string;
-  color?: string;
-  tag?: string;
-  has_blunders?: boolean;
-  sort?: string;
-}
+export const parsePgn = (text: string) =>
+  request<ImportedGames>("POST", "/imports/pgn", { text });
 
-export function listGames(page = 1, filters: GameFilters = {}) {
-  const params = new URLSearchParams({ page: String(page) });
-  for (const [key, value] of Object.entries(filters)) {
-    const isDefault = key === "sort" && value === "-date"; // the server's default order
-    if (value !== undefined && value !== "" && value !== false && !isDefault)
-      params.set(key, String(value));
-  }
-  return request<GameList>("GET", `/games?${params}`);
-}
-
-export interface BulkBody {
-  ids: number[];
-  action: "delete" | "tag" | "untag" | "review";
-  tag?: string;
-  preset?: "quick" | "standard" | "deep";
-}
-
-export const bulkGames = (body: BulkBody) =>
-  request<{ affected: number; skipped: number; job_ids?: string[] }>(
-    "POST",
-    "/games/bulk",
-    body,
-  );
-
-export const importPgn = (text: string) =>
-  request<PgnImportResult>("POST", "/imports/pgn", { text });
-
-export async function importPgnFile(file: File): Promise<PgnImportResult> {
+export async function parsePgnFile(file: File): Promise<ImportedGames> {
   const form = new FormData();
   form.append("file", file);
-  return request<PgnImportResult>("POST", "/imports/pgn", form);
+  return request<ImportedGames>("POST", "/imports/pgn", form);
 }
 
-export interface GameDetail extends GameSummary {
-  pgn: string;
-  note: string;
-}
+/** The last 20 games of a Lichess user. */
+export const listLichessGames = (username: string) =>
+  request<ImportedGames>("POST", "/imports/lichess", { username });
 
-export const getGame = (id: number) =>
-  request<GameDetail>("GET", `/games/${id}`);
+/** The last 20 games of a Chess.com user. */
+export const listChessComGames = (username: string) =>
+  request<ImportedGames>("POST", "/imports/chesscom", { username });
 
-export const getReview = (id: number) =>
-  request<Review>("GET", `/reviews/${id}`);
+export type Preset = "quick" | "standard" | "deep";
 
-export const startReview = (
-  gameId: number,
-  preset: "quick" | "standard" | "deep" = "standard",
-) =>
-  request<{ review_id: number; job_id: string }>(
-    "POST",
-    `/games/${gameId}/reviews`,
-    { preset },
-  );
-
-export interface JobState {
+interface AnalysisEvent {
   status: "queued" | "running" | "done" | "failed";
-  summary?: string;
   ply?: number;
   total?: number;
+  review?: Review;
   error?: string;
 }
 
-/** Follow a job over SSE. Returns a function that stops listening. */
-export function followJob(
-  jobId: string,
-  onState: (s: JobState) => void,
-): () => void {
-  if (typeof EventSource === "undefined") return () => undefined;
-  const source = new EventSource(`${API_URL}/api/v1/jobs/${jobId}/events`, {
-    withCredentials: true,
+/** Analyse one game. The server streams SSE over this POST (EventSource cannot POST), so the
+ *  body is read as it arrives: `onProgress` gets "ply n of m", and the review is returned. */
+export async function analyseGame(
+  pgn: string,
+  preset: Preset,
+  onProgress: (ply: number, total: number) => void = () => undefined,
+  signal?: AbortSignal,
+): Promise<Review> {
+  const res = await fetch(`${API_URL}/api/v1/analysis`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify({ pgn, preset }),
+    credentials: "include",
+    signal,
   });
-  source.onmessage = (e) => {
-    const state = JSON.parse(e.data) as JobState;
-    onState(state);
-    if (state.status === "done" || state.status === "failed") source.close();
+  if (!res.ok) {
+    const data: unknown = await res.json().catch(() => null);
+    throw new ApiError(
+      res.status,
+      messageFrom(data, `Request failed (${res.status})`),
+    );
+  }
+  let review: Review | null = null;
+  const handle = (block: string) => {
+    const line = block.split("\n").find((l) => l.startsWith("data: "));
+    if (!line) return; // heartbeat comment
+    const event = JSON.parse(line.slice(6)) as AnalysisEvent;
+    if (event.status === "failed")
+      throw new Error(event.error ?? "Analysis failed");
+    if (event.status === "done" && event.review) review = event.review;
+    else if (event.total) onProgress(event.ply ?? 0, event.total);
   };
-  source.onerror = () => source.close(); // the status poll still notices a finished review
-  return () => source.close();
+  if (res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+      blocks.forEach(handle);
+    }
+    if (buffer.trim()) handle(buffer);
+  } else {
+    (await res.text()).split("\n\n").forEach(handle);
+  }
+  if (!review) throw new Error("The analysis ended without a result");
+  return review;
 }
 
 export interface Preferences {
-  default_preset: "quick" | "standard" | "deep";
-  auto_review: "off" | "new";
+  default_preset: Preset;
   board_theme: string;
   piece_set: string;
   sound: boolean;
@@ -234,72 +208,11 @@ export interface Preferences {
   show_badges: boolean;
 }
 
-export interface LinkedAccount {
-  provider: "lichess" | "chesscom";
-  username: string;
-  has_token: boolean;
-  auto_sync: boolean;
-  last_synced_at: string | null;
-}
-
 export interface SettingsData {
   preferences: Preferences;
-  accounts: { lichess: LinkedAccount | null; chesscom: LinkedAccount | null };
 }
 
 export const getSettings = () => request<SettingsData>("GET", "/settings");
 
 export const savePreferences = (preferences: Partial<Preferences>) =>
   request<SettingsData>("PUT", "/settings", { preferences });
-
-export const linkAccount = (
-  provider: string,
-  body: { username: string; api_token?: string; auto_sync: boolean },
-) => request<LinkedAccount>("PUT", `/settings/accounts/${provider}`, body);
-
-export const unlinkAccount = (provider: string) =>
-  request<void>("DELETE", `/settings/accounts/${provider}`);
-
-export const syncAccount = (provider: string) =>
-  request<{ job_id: string }>("POST", `/sync/${provider}`);
-
-export const createShare = (gameId: number) =>
-  request<{ token: string; path: string }>("POST", `/games/${gameId}/share`);
-
-export const revokeShare = (gameId: number) =>
-  request<void>("DELETE", `/games/${gameId}/share`);
-
-export interface SharedReview {
-  game: { white: string; black: string; pgn: string };
-  review: Review;
-}
-
-export const getShared = (token: string) =>
-  request<SharedReview>("GET", `/shared/${encodeURIComponent(token)}`);
-
-export interface LichessImportBody {
-  game?: string;
-  username?: string;
-  max?: number;
-}
-
-export interface ChessComImportBody {
-  username: string;
-  game?: string;
-  max?: number;
-}
-
-export const importLichess = (body: LichessImportBody) =>
-  request<{ job_id: string }>("POST", "/imports/lichess", body);
-
-export const importChessCom = (body: ChessComImportBody) =>
-  request<{ job_id: string }>("POST", "/imports/chesscom", body);
-
-export const getNotes = (gameId: number) =>
-  request<Record<string, string>>("GET", `/games/${gameId}/notes`);
-
-export const saveNote = (gameId: number, ply: number, text: string) =>
-  request<{ text: string }>("PUT", `/games/${gameId}/notes/${ply}`, { text });
-
-export const saveGameNote = (gameId: number, note: string) =>
-  request<GameDetail>("PATCH", `/games/${gameId}`, { note });

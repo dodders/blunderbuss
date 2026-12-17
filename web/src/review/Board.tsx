@@ -60,7 +60,7 @@ export default function Board({
   }, [shapes]);
 
   return (
-    <div style={{ width: "min(90vw, 560px)", aspectRatio: "1" }}>
+    <div className="board-frame">
       <div
         ref={el}
         data-testid="board"

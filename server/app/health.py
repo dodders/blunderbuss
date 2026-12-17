@@ -3,7 +3,6 @@ from collections.abc import Awaitable, Callable, Mapping
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -18,15 +17,6 @@ def postgres_check(url: str) -> Check:
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
         return True
-
-    return check
-
-
-def redis_check(url: str) -> Check:
-    client = Redis.from_url(url)
-
-    async def check() -> bool:
-        return bool(await client.ping())
 
     return check
 

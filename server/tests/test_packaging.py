@@ -1,4 +1,4 @@
-"""The image installs runtime dependencies only, and only the API serves HTTP."""
+"""The image installs runtime dependencies only."""
 
 import ast
 import re
@@ -6,8 +6,6 @@ import sys
 import tomllib
 from importlib.metadata import packages_distributions
 from pathlib import Path
-
-import yaml
 
 SERVER = Path(__file__).parents[1]
 
@@ -34,9 +32,3 @@ def test_app_imports_are_runtime_dependencies() -> None:
     }
     # Installed by a declared dependency, and safe to rely on.
     assert missing - {"starlette", "pydantic"} == set()
-
-
-def test_services_without_http_disable_the_image_healthcheck() -> None:
-    compose = yaml.safe_load((SERVER.parent / "deploy" / "docker-compose.yml").read_text())
-    for name in ("worker", "sync"):
-        assert compose["services"][name]["healthcheck"] == {"disable": True}

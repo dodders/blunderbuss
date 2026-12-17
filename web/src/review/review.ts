@@ -24,9 +24,6 @@ export interface ReviewMove {
 }
 
 export interface Review {
-  id: number;
-  game_id: number;
-  status: string;
   preset: string;
   engine_version: string | null;
   accuracy_white: number | null;

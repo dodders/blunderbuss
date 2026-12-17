@@ -19,65 +19,41 @@ def paste(env: Env, headers: dict[str, str], text: str):  # type: ignore[no-unty
     return env.client.post("/api/v1/imports/pgn", data={"text": text}, headers=headers)
 
 
-def test_import_requires_login_and_csrf(env: Env) -> None:
+def test_requires_login_and_csrf(env: Env) -> None:
     assert env.client.post("/api/v1/imports/pgn", data={"text": "1. e4 *"}).status_code == 401
     login(env)
     assert env.client.post("/api/v1/imports/pgn", data={"text": "1. e4 *"}).status_code == 403
 
 
-def test_paste_creates_game_and_it_is_in_the_library(env: Env) -> None:
+def test_paste_returns_the_game_and_stores_nothing(env: Env) -> None:
     h = login(env)
     r = paste(env, h, pgn("single.pgn"))
-    assert r.status_code == 201
-    body = r.json()
-    assert len(body["imported"]) == 1 and body["duplicates"] == 0 and body["errors"] == []
-    assert body["summary"] == "1 imported"
-    gid = body["imported"][0]
-    game = env.client.get(f"/api/v1/games/{gid}").json()
-    assert (game["white"], game["black"], game["source"]) == ("Alice", "Bob", "pgn")
+    assert r.status_code == 200
+    (game,) = r.json()["games"]
+    assert (game["white"], game["black"]) == ("Alice", "Bob")
     assert "1. e4 e5" in game["pgn"]
-    listing = env.client.get("/api/v1/games").json()
-    assert [g["id"] for g in listing["items"]] == [gid]
-    assert "pgn" not in listing["items"][0]
+    assert env.client.get("/api/v1/games").status_code == 404  # no library any more
 
 
-def test_file_upload_multi_game(env: Env) -> None:
+def test_file_upload_multi_game_lists_every_game(env: Env) -> None:
     h = login(env)
     r = env.client.post(
         "/api/v1/imports/pgn",
         files={"file": ("games.pgn", pgn("multi.pgn").encode(), "application/x-chess-pgn")},
         headers=h,
     )
-    assert r.status_code == 201 and len(r.json()["imported"]) == 3
+    assert r.status_code == 200 and len(r.json()["games"]) == 3
 
 
-def test_reimport_is_deduplicated_and_reported(env: Env) -> None:
+def test_bad_game_is_reported_and_good_game_listed(env: Env) -> None:
     h = login(env)
-    paste(env, h, pgn("multi.pgn"))
-    r = paste(env, h, pgn("multi.pgn") + "\n\n" + pgn("single.pgn")).json()
-    assert len(r["imported"]) == 1 and r["duplicates"] == 3
-    assert r["summary"] == "1 imported, 3 already in your library"
-    assert len(env.client.get("/api/v1/games").json()["items"]) == 4
-
-
-def test_duplicate_within_one_upload_is_skipped(env: Env) -> None:
-    h = login(env)
-    r = paste(env, h, pgn("single.pgn") + "\n\n" + pgn("single.pgn")).json()
-    assert len(r["imported"]) == 1 and r["duplicates"] == 1
-
-
-def test_bad_game_is_reported_and_good_game_imported(env: Env) -> None:
-    h = login(env)
-    r = paste(env, h, pgn("one_bad.pgn"))
-    assert r.status_code == 201
-    body = r.json()
-    assert len(body["imported"]) == 1
+    body = paste(env, h, pgn("one_bad.pgn")).json()
+    assert len(body["games"]) == 1
     (err,) = body["errors"]
     assert (err["game_number"], err["line"], err["move"]) == (2, 9, "Nf3")
-    assert body["summary"] == "1 imported, 1 failed"
 
 
-def test_nothing_importable_is_a_400(env: Env) -> None:
+def test_nothing_readable_is_a_400(env: Env) -> None:
     h = login(env)
     assert paste(env, h, "   ").status_code == 400
     r = paste(env, h, "not a pgn at all")
@@ -94,13 +70,3 @@ def test_limits_return_413(env: Env) -> None:
         headers=h,
     )
     assert big.status_code == 413
-
-
-def test_libraries_are_private_and_dedupe_is_per_user(env: Env) -> None:
-    ha = login(env, "a@example.com")
-    gid = paste(env, ha, pgn("single.pgn")).json()["imported"][0]
-    env.client.post("/api/v1/auth/logout", headers=ha)
-    hb = login(env, "b@example.com")
-    assert env.client.get(f"/api/v1/games/{gid}").status_code == 404
-    assert env.client.get("/api/v1/games").json()["items"] == []
-    assert len(paste(env, hb, pgn("single.pgn")).json()["imported"]) == 1  # not a duplicate for b

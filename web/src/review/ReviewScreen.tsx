@@ -8,9 +8,9 @@ import { actionForKey, isTyping, step } from "./navigation";
 
 function Player({ name, elo }: { name: string; elo?: string }) {
   return (
-    <div style={{ display: "flex", gap: "0.5rem" }}>
+    <div style={{ display: "flex", gap: "0.5rem", padding: "0.35rem 0.2rem" }}>
       <strong>{name}</strong>
-      {elo && <span>({elo})</span>}
+      {elo && <span className="muted">({elo})</span>}
     </div>
   );
 }
@@ -54,13 +54,21 @@ export default function ReviewScreen() {
   const black = <Player name={h.Black ?? "Black"} elo={h.BlackElo} />;
 
   return (
-    <section style={{ display: "grid", gap: "1rem" }}>
+    <section className="stack">
+      <div className="hero">
+        <span className="eyebrow">Offline board</span>
+        <h2>Step through a PGN</h2>
+        <p className="lede">
+          No analysis, no server: just the board and the moves.
+        </p>
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           load(text);
         }}
-        style={{ display: "grid", gap: "0.5rem", maxWidth: 560 }}
+        className="card"
+        style={{ maxWidth: 560 }}
       >
         <label>
           Paste PGN
@@ -68,7 +76,6 @@ export default function ReviewScreen() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={5}
-            style={{ display: "block", width: "100%" }}
           />
         </label>
         <label>
@@ -91,15 +98,8 @@ export default function ReviewScreen() {
       {game && !game.ok && <div role="alert">{game.error}</div>}
 
       {loaded && (
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "1.5rem",
-            alignItems: "flex-start",
-          }}
-        >
-          <div>
+        <div className="review-grid">
+          <div className="board-wrap" style={{ display: "block" }}>
             {flipped ? white : black}
             <Board
               fen={loaded.fens[ply]}
@@ -111,7 +111,7 @@ export default function ReviewScreen() {
             />
             {flipped ? black : white}
           </div>
-          <div style={{ maxHeight: 560, overflowY: "auto" }}>
+          <div className="moves" style={{ maxHeight: 560 }}>
             <MoveList moves={loaded.moves} ply={ply} onSelect={setPly} />
           </div>
         </div>

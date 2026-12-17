@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the whole app locally: the backend (API, Postgres, Redis) in Docker
+# Run the whole app locally: the backend (API, Postgres) in Docker
 # Compose and the web app with Vite. Ctrl+C stops both; database data is kept.
 set -euo pipefail
 
