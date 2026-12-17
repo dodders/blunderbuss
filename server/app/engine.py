@@ -2,7 +2,7 @@
 
 import asyncio
 import shutil
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -30,25 +30,32 @@ def _score(pov: chess.engine.PovScore) -> Score:
 
 
 class StockfishEngine:
-    def __init__(self, engine: chess.engine.UciProtocol, version: str) -> None:
+    def __init__(
+        self, engine: chess.engine.UciProtocol, version: str, move_time_s: float | None = None
+    ) -> None:
         self._engine = engine
         self.version = version
+        self.move_time_s = move_time_s or None  # None or 0: depth only
 
     @classmethod
     async def start(
-        cls, path: str | None = None, threads: int = 1, hash_mb: int = 64
+        cls,
+        path: str | None = None,
+        threads: int = 1,
+        hash_mb: int = 64,
+        move_time_s: float | None = None,
     ) -> "StockfishEngine":
         exe = path or find_stockfish()
         if exe is None:
             raise FileNotFoundError("stockfish binary not found")
         _, engine = await chess.engine.popen_uci(exe)
         await engine.configure({"Threads": threads, "Hash": hash_mb})
-        return cls(engine, str(engine.id.get("name", "stockfish")))
+        return cls(engine, str(engine.id.get("name", "stockfish")), move_time_s)
 
     async def analyse(self, fen: str, depth: int, multipv: int = MULTIPV) -> PositionEval:
         board = chess.Board(fen)
         infos: Any = await self._engine.analyse(
-            board, chess.engine.Limit(depth=depth), multipv=multipv
+            board, chess.engine.Limit(depth=depth, time=self.move_time_s), multipv=multipv
         )
         lines = []
         for info in infos:
@@ -141,8 +148,14 @@ class EngineHost:
         factory: async_sessionmaker[AsyncSession],
         threads: int = 1,
         hash_mb: int = 256,
+        depths: Mapping[str, int] | None = None,
+        multipv: int = MULTIPV,
+        move_time_s: float | None = None,
     ) -> None:
         self._cache = DbCache(factory)
+        self._depths = dict(depths or PRESET_DEPTH)
+        self._multipv = multipv
+        self._move_time_s = move_time_s
         self._threads = threads
         self._hash_mb = hash_mb
         self._engine: StockfishEngine | None = None
@@ -157,11 +170,12 @@ class EngineHost:
         async with self._lock:
             if self._engine is None:
                 self._engine = await StockfishEngine.start(
-                    threads=self._threads, hash_mb=self._hash_mb
+                    threads=self._threads, hash_mb=self._hash_mb, move_time_s=self._move_time_s
                 )
             engine = self._engine
             try:
-                yield cached_analyser(engine, self._cache, PRESET_DEPTH[preset]), engine.version
+                analyser = cached_analyser(engine, self._cache, self._depths[preset], self._multipv)
+                yield analyser, engine.version
             except asyncio.CancelledError:
                 # A cancelled search leaves the engine mid-command; start fresh next time.
                 self._engine = None

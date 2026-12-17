@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import Authed, Db, require_csrf
+from .config import get_settings as server_settings
 from .models import UserSettings
 
 router = APIRouter()
@@ -15,7 +16,9 @@ Csrf = Annotated[None, Depends(require_csrf)]
 class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    default_preset: Literal["quick", "standard", "deep"] = "standard"
+    default_preset: Literal["quick", "standard", "deep"] = Field(
+        default_factory=lambda: server_settings().default_preset
+    )
     board_theme: str = Field(default="brown", max_length=32)
     piece_set: str = Field(default="cburnett", max_length=32)
     sound: bool = True

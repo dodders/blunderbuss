@@ -1,3 +1,6 @@
+from typing import Literal
+
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,8 +19,25 @@ class Settings(BaseSettings):
     login_window_s: int = 900
     # Sent in the Chess.com User-Agent as that API asks. Unset: the agent is just the app name.
     contact_email: str | None = None
-    engine_threads: int = 1
+    # Stockfish. Depth per preset, MultiPV lines per position, and a cap on the time spent on
+    # one position (seconds, 0 = no cap; whichever of depth or time hits first ends the search).
+    # A position stopped by the cap is still cached under the preset's depth.
+    engine_threads: int = 2
     engine_hash_mb: int = 256
+    engine_multipv: int = Field(default=3, ge=1, le=5)
+    engine_move_time_s: float = Field(default=5.0, ge=0)
+    engine_depth_quick: int = Field(default=14, ge=1, le=40)
+    engine_depth_standard: int = Field(default=18, ge=1, le=40)
+    engine_depth_deep: int = Field(default=22, ge=1, le=40)
+    # Preset used when a request or a user's preferences do not name one.
+    default_preset: Literal["quick", "standard", "deep"] = "quick"
+
+    def preset_depths(self) -> dict[str, int]:
+        return {
+            "quick": self.engine_depth_quick,
+            "standard": self.engine_depth_standard,
+            "deep": self.engine_depth_deep,
+        }
 
 
 def get_settings() -> Settings:

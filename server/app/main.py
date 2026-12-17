@@ -39,7 +39,12 @@ def create_app(
         create_async_engine(settings.database_url, pool_pre_ping=True), expire_on_commit=False
     )
     app.state.engine_host = engine_host or EngineHost(
-        app.state.session_factory, settings.engine_threads, settings.engine_hash_mb
+        app.state.session_factory,
+        settings.engine_threads,
+        settings.engine_hash_mb,
+        settings.preset_depths(),
+        settings.engine_multipv,
+        settings.engine_move_time_s,
     )
     app.state.lichess_factory = default_lichess_factory
     chesscom_cache: dict[str, tuple[str, str]] = {}  # ETag cache shared by all imports
